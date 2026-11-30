@@ -74,6 +74,12 @@ window.__FULL = null; window.__FERR = null;
       ev.push({at: x.created.slice(0, 16), by: nm(x.author), sys: /ServiceManager/i.test((x.author || {}).displayName || ''), from: i.fromString || null, to: i.toString || null});
     if (ev.some(e => e.sys)) t.epicHist = ev;
   }));
+  // Журнал работ (Виктор 30.11.2026, подсказки к «Плану ручному» П1–П14): у всех элементов со списаниями —
+  // wl = [[дата, кто, часы], …], чтобы понять, в каком спринте и какая роль реально работала по сценарию.
+  for (let k = 0; k < sp.length; k += 8) await Promise.all(sp.slice(k, k + 8).map(async t => {
+    const r = await (await fetch('/rest/api/2/issue/' + t.key + '/worklog?maxResults=1000')).json();
+    t.wl = (r.worklogs || []).map(w => [d10(w.started), nm(w.author), Math.round(w.timeSpentSeconds / 360) / 10]);
+  }));
   // Вакантить нельзя задачу/стори со списаниями или уже закрытую (Виктор 13.11.2026): такие вакантные —
   // vacantBad + кто, когда, из какого названия и статуса перевёл (проверка V1 в build_audit.py).
   const badQ = 'project=B2BAPP AND summary~"Вакантная" AND (timespent > 0 OR status WAS IN ("Завершена","Waiting for release","Ready for release"))';

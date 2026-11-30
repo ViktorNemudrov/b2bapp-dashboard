@@ -41,6 +41,18 @@ tr.au-seen>td{background:rgba(127,127,127,.08)}
 tr.au-seen>td:first-child{box-shadow:inset 3px 0 0 var(--mute)}
 tr.au-cur>td{background:rgba(255,196,0,.18)!important}
 tr.au-cur>td:first-child{box-shadow:inset 4px 0 0 var(--yel)}
+/* «План ручной»: подсказки П1–П14 (Виктор 30.11.2026) */
+.pl-rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;margin:6px 0 14px}
+.pl-rule{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.pl-rule h4{margin:0 0 6px;font-size:13.5px}
+.pl-rule h4 .badge{margin-right:6px}
+.pl-rule p{margin:0 0 5px}
+.pl-rule b{color:var(--text)}
+.pl-ev{font-size:11.5px;color:var(--mute);margin-top:4px;line-height:1.5}
+.pl-ev div{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.pl-load td,.pl-load th{text-align:center;white-space:nowrap}
+.pl-load td:first-child,.pl-load th:first-child{text-align:left}
+.pl-ok{color:var(--ok)}.pl-hi{color:var(--warn);font-weight:700}.pl-over{color:var(--err);font-weight:800}
 </style></head><body>
 <div class="layout">
 <div id="sidebar-root"></div>
@@ -83,6 +95,42 @@ function p4Block(o){
       <td style="white-space:nowrap">${esc(p.plan)}<div class="au-sp">закончился ${fmtDate(p.planEnd)}</div></td>
       <td>${p.kind==='нет'?'<span class="au-sp no">задач роли нет</span>':`<div class="au-jira">${p.jira.map(x=>`<div>${jk(x.key)} ${statusBadge(x.status)} <span class="au-sp${x.sprint?'':' no'}">${x.sprint?esc(x.sprint):'нет в текущем/будущем спринте'}</span></div>`).join('')}</div>${p.closed?`<div class="au-sp">закрыто ${p.closed} из ${p.total}</div>`:''}`}</td>
       <td>${esc(p.action)}</td></tr>`).join('')}</tbody></table>`;
+}
+// «План ручной»: подсказки П1–П14 (Виктор 30.11.2026) — сетка плана против факта Jira: списаний, спринтов, ганта, отпусков
+function planEv(ev){
+  if(!ev||!ev.length) return '';
+  return `<details class="pl-ev"><summary>Основание (${ev.length})</summary>${ev.slice(0,12).map(e=>`<div>${jk(e.key)} ${e.status?statusBadge(e.status):''}${e.sprint!=null?` <span>Спринт ${e.sprint}</span>`:''}${e.h!=null?` <b>${e.h} ч</b>`:''}${e.who?` <span>${esc(e.who)}</span>`:''} <span>${esc((e.summary||'').slice(0,80))}</span></div>`).join('')}${ev.length>12?`<div>и ещё ${ev.length-12}</div>`:''}</details>`;
+}
+function planTable(items, withOwner){
+  if(!items.length) return '<p class="au-sub">Подсказок по «Плану ручному» нет.</p>';
+  return `<table class="tbl au-ft"><thead><tr>${withOwner?'<th data-f="sel">Ответственный</th>':''}<th data-f="sel">Сценарий</th><th data-f="codes">Проверка</th><th data-f="sel">Этап</th><th>Спринты</th><th data-f="txt">Что поправить в плане</th></tr></thead><tbody>${
+    items.map((x,i)=>`<tr data-k="pl:${esc(x.scenario)}:${esc(x.check)}:${esc(x.stage)}:${(x.sprints||[]).join('.')}">${withOwner?`<td>${esc(x.owner||'')}</td>`:''}<td><b style="color:var(--yel)">${esc(x.scenario)}</b><div class="au-sp">${esc(x.name||'')}</div></td><td><span class="badge badge-blue" title="${esc(x.title||'')}">${esc(x.check)}</span></td><td>${esc(x.stage||'—')}</td><td style="white-space:nowrap">${(x.sprints||[]).join(', ')||'—'}</td><td>${esc(x.action)}${planEv(x.evidence)}</td></tr>`).join('')}</tbody></table>`;
+}
+function planRules(a){
+  return `<div class="pl-rules">${(a.plan_checks||[]).map(c=>`<div class="pl-rule"><h4><span class="badge badge-blue">${esc(c.code)}</span>${esc(c.title)}</h4>
+    <p><b>Что проверяем.</b> ${esc(c.what)}</p><p><b>Почему важно.</b> ${esc(c.why)}</p><p><b>Как исправить.</b> ${esc(c.fix)}</p></div>`).join('')}</div>`;
+}
+function planLoad(a){
+  const L=a.plan_load||[]; if(!L.length) return '';
+  const people=[...new Set(L.map(x=>x.person))], sps=[...new Set(L.map(x=>x.sprint))].sort((x,y)=>x-y);
+  const get=(p,n)=>L.find(x=>x.person===p&&x.sprint===n);
+  const cls=v=>v==null?'':v>100?'pl-over':v>85?'pl-hi':'pl-ok';
+  return `<h3 id="pl-load">Загрузка по плану (П8): часы незакрытых задач / ёмкость</h3>
+    <p class="au-sub">Остаток задач этапа делится поровну на спринты, где этап стоит в плане; ёмкость — рабочие дни × 8 ч без праздников и отпусков (в текущем спринте — оставшиеся дни). Наведите на ячейку — разбивка по сценариям.</p>
+    <div style="overflow-x:auto"><table class="tbl pl-load"><thead><tr><th>Человек</th>${sps.map(n=>`<th>Спринт ${n}</th>`).join('')}</tr></thead><tbody>${
+    people.map(p=>`<tr><td>${esc(p)} <span class="au-sp">${esc((get(p,sps.find(n=>get(p,n)))||{}).role||'')}</span></td>${sps.map(n=>{const x=get(p,n); if(!x) return '<td class="au-sp">—</td>';
+      return `<td title="${esc(x.by.map(b=>b.scenario+' '+b.h+' ч').join(', '))}${x.vacDays?` · отпуск ${x.vacDays} дн.`:''}"><span class="${cls(x.pct)}">${x.h} / ${x.cap} ч</span><div class="au-sp">${x.pct!=null?x.pct+'%':'нет ёмкости'}</div></td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function planPane(a){
+  const all=a.owners.flatMap(o=>(o.plan||[]).map(x=>Object.assign({owner:o.short,title:((a.plan_checks||[]).find(c=>c.code===x.check)||{}).title},x)));
+  const cnt={}; all.forEach(x=>cnt[x.check]=(cnt[x.check]||0)+1);
+  return `<div class="au-pane au-sec" id="plan"><h2>«План ручной»: подсказки</h2>
+    <p class="au-sub">Сверяем сетку «Плана ручного» (сценарий × спринт → роли) с тем, что реально происходит в Jira: кто и когда списывал время, в каком спринте лежат задачи, что закрыто, что говорит гант и график отпусков. Проверяем и прошлое — план должен показывать, где реально шла работа, — и будущее — план должен быть выполнимым. Работа в спринте — любое списание, даже 1 час: спринт определяется по дате списания, роль — по тому, кто списал (тестировщик на [BE]-задаче — это QA).${a.plan_has_worklogs===false?' <b class="pl-over">В этой выгрузке нет журнала работ — П1, П2 и П10 по факту не посчитаны.</b>':''}</p>
+    <nav class="au-nav"><a href="#pl-rules">Что проверяем и почему</a><a href="#pl-load">Загрузка по плану</a><a href="#pl-all">Все подсказки ${all.length}</a></nav>
+    <div class="au-chips">${(a.plan_checks||[]).map(c=>`<span class="au-chip" title="${esc(c.title)}"><b>${cnt[c.code]||0}</b>${esc(c.code)} · ${esc(c.title)}</span>`).join('')}</div>
+    <details class="au-det" id="pl-rules" open><summary>Что проверяем и почему — П1–П14</summary>${planRules(a)}</details>
+    ${planLoad(a)}
+    <h3 id="pl-all">Все подсказки — по ответственным за сценарий</h3>${planTable(all,true)}</div>`;
 }
 // «Для Тимура» (поддержка Jira, заявка GSD-142836): ночной откат Epic Link — что вернуть руками.
 // Таблица + готовый текст для чата/заявки (кнопка «Скопировать»).
@@ -162,25 +210,27 @@ fetch('../data/audit.json?t='+Date.now()).then(r=>{ if(!r.ok) throw new Error('n
   document.getElementById('upd').textContent=fmtDate(a.generated_at);
   if(!a.owners||!a.owners.length){ document.getElementById('root').innerHTML='<div class="empty">Данные аудита ещё не сгенерированы.</div>'; return; }
   const sc=a.scope||{}, mp=a.manual_plan||{};
-  const total=o=>o.issues.length+(o.scenario_checks||[]).length+o.p4.length+(o.analytics||[]).length+o.unlabeled_stories.length+(o.finance||[]).length;
+  const total=o=>o.issues.length+(o.scenario_checks||[]).length+o.p4.length+(o.analytics||[]).length+o.unlabeled_stories.length+(o.finance||[]).length+(o.plan||[]).length;
   // Глоссарий — первой вкладкой (Виктор 19.11.2026)
-  const tabs=[{id:'gloss',label:'Глоссарий',n:null},...a.owners.map(o=>({id:o.id,label:o.short,n:total(o)})),
+  const tabs=[{id:'gloss',label:'Глоссарий',n:null},{id:'plan',label:'План ручной',n:a.plan_total||0},...a.owners.map(o=>({id:o.id,label:o.short,n:total(o)})),
     ...(a.timur?[{id:'timur',label:'Для Тимура',n:(a.timur.items||[]).length}]:[])];
   const own=a.owners.filter(o=>o.scenarios&&o.scenarios.length).map(o=>`${esc(o.name)} — ${o.scenarios.map(esc).join(', ')}`).join('; ');
   const nav=(o,items)=>`<nav class="au-nav">${items.filter(x=>x[2]).map(([id,t,n])=>`<a href="#${o.id}-${id}">${t} ${n}</a>`).join('')}</nav>`;
   const pane=o=>`<div class="au-pane au-sec" id="${o.id}"><h2>Исправить — ${esc(o.name)}</h2>
-      <p class="au-sub">${o.issues.length} правок оформления, ${(o.finance||[]).length} замечаний для итоговых актов, ${o.p4.length} отстающих этапов, ${(o.analytics||[]).length} страниц аналитики не по шаблону${o.unlabeled_stories.length?`, ${o.unlabeled_stories.length} стори без метки сценария`:''}.${o.scenarios&&o.scenarios.length?` Сценарии: ${o.scenarios.map(esc).join(', ')}.`:''}${o.fallback?' Сюда же — задачи без сценария и стори вне реестра.':''}</p>
-      ${nav(o,[['fin','Итоговые акты',(o.finance||[]).length],['fmt','Оформление',o.issues.length],['sc','Сценарии',(o.scenario_checks||[]).length],['p4','Отстаёт от плана',o.p4.length],['a1','Аналитика по шаблону',(o.analytics||[]).length],['unl','Без метки',o.unlabeled_stories.length]])}
+      <p class="au-sub">${o.issues.length} правок оформления, ${(o.finance||[]).length} замечаний для итоговых актов, ${o.p4.length} отстающих этапов, ${(o.analytics||[]).length} страниц аналитики не по шаблону, ${(o.plan||[]).length} подсказок к «Плану ручному»${o.unlabeled_stories.length?`, ${o.unlabeled_stories.length} стори без метки сценария`:''}.${o.scenarios&&o.scenarios.length?` Сценарии: ${o.scenarios.map(esc).join(', ')}.`:''}${o.fallback?' Сюда же — задачи без сценария и стори вне реестра.':''}</p>
+      ${nav(o,[['fin','Итоговые акты',(o.finance||[]).length],['fmt','Оформление',o.issues.length],['sc','Сценарии',(o.scenario_checks||[]).length],['p4','Отстаёт от плана',o.p4.length],['plan','План ручной',(o.plan||[]).length],['a1','Аналитика по шаблону',(o.analytics||[]).length],['unl','Без метки',o.unlabeled_stories.length]])}
       ${(o.finance||[]).length?`<h3 id="${o.id}-fin">Итоговые акты: поля для актов ВК-ИТ (F1–F4)</h3><p class="au-sub">Все закрытые задачи со списаниями — по ним финансы собирают квартальные акты из «Бизнес-описания»; бизнес-описание обязательно у каждой (галочка «Не добавлять описание» не освобождает); проверка по всему проекту, вне MVP — у РП.</p>${finBlock(o,a)}`:''}
       <h3 id="${o.id}-fmt">Оформление</h3>${issuesBlock(o)}
       ${scBlock(o)}
       <h3 id="${o.id}-p4">Отстаёт от плана (P4)</h3>${p4Block(o)}
+      <h3 id="${o.id}-plan">«План ручной»: подсказки (П1–П14)</h3><p class="au-sub">Где сетка плана расходится с Jira — подробно про каждую проверку во вкладке <a href="#plan">«План ручной»</a>.</p>${planTable((o.plan||[]).map(x=>Object.assign({title:((a.plan_checks||[]).find(c=>c.code===x.check)||{}).title},x)),false)}
       <h3 id="${o.id}-a1">Аналитика в Confluence по шаблону (A1)</h3>${a1Block(o,a)}
       ${o.unlabeled_stories.length?`<h3 id="${o.id}-unl">Стори без метки сценария — определить сценарий и проставить метку</h3><p class="au-keys">${o.unlabeled_stories.map(jk).join(', ')}</p>`:''}
     </div>`;
   document.getElementById('root').innerHTML=`
     <p class="au-lead">Что поправить в Jira и Confluence, чтобы гант и этапы сценариев показывали реальную картину — по ответственным за сценарий (колонка «Владелец» реестра MVP v.2; задача относится к ответственному за сценарий своей стори, а если сценарий за РП или его нет — к аналитику-исполнителю задачи). <b>${esc(a.deadline_note||'')}</b>. Охват — только MVP: ${sc.stories} стори, ${sc.tasks} задач${sc.excluded_tasks!=null?` (вне MVP — ${sc.excluded_stories} стори и ${sc.excluded_tasks} задач — проверяются так же, с пометкой «вне MVP»: SH — у Шевченко, стори аналитика — у него, остальное — у РП)`:''}, данные Jira на ${fmtDate(a.jira_collected_at||a.generated_at)}, текущий — Спринт ${a.current_sprint}. «Отстаёт от плана» (P4) — те же этапы, что заштрихованы на виде <a href="gantt.html?view=stages">«Этапы по сценариям»</a> (${a.p4_total})${mp.version?`, «План ручной» v${esc(mp.version)}`:''}. Расшифровка кодов проверок — во вкладке «Глоссарий».</p>
     <div class="au-tabs" id="tabs" role="tablist">${tabs.map(t=>`<button class="au-tab" data-t="${t.id}">${esc(t.label)}${t.n!=null?`<span class="n">${t.n}</span>`:''}</button>`).join('')}</div>
+    ${planPane(a)}
     ${a.owners.map(pane).join('')}
     ${a.timur?timurBlock(a.timur).replace('class="au-sec" id="timur"','class="au-pane au-sec" id="timur"'):''}
     <div class="au-pane au-sec" id="gloss"><h2>Глоссарий проверок и как это посчитано</h2>

@@ -23,6 +23,8 @@ import os
 import re
 from datetime import date
 
+import plan_hints
+
 T_EPIC, T_STORY, T_TASK, T_DEV = "10500", "10600", "3", "20600"
 CLOSED = {"завершена", "отклонена", "waiting for release", "ready for release"}
 SERVICE_STORIES = {"B2BAPP-2", "B2BAPP-4", "B2BAPP-7", "B2BAPP-8", "B2BAPP-55", "B2BAPP-193", "B2BAPP-12"}
@@ -388,7 +390,7 @@ def main():
         if name not in owners:
             owners[name] = {"id": f"o{len(owners) + 1}", "name": name, "short": SHORT.get(name, name.split()[-1]),
                             "fallback": name == FALLBACK, "scenarios": [], "issues": [], "p4": [], "unlabeled_stories": [],
-                            "scenario_checks": [], "analytics": [], "finance": []}
+                            "scenario_checks": [], "analytics": [], "finance": [], "plan": []}
         return owners[name]
 
     for code, name in own.items():
@@ -753,6 +755,16 @@ def main():
                     "closed": len(lst) - len(open_t), "total": len(lst), "action": action})
                 n_p4 += 1
 
+    # ── П1–П14: подсказки к «Плану ручному» (Виктор 30.11.2026) — сетка плана против факта Jira ──
+    has_wl = any("wl" in i for i in full["issues"])
+    ph = plan_hints.run(gv=gv, data=data, iss=iss, by_key=by_key, parent_stories=parent_stories, sc=sc,
+                        scen_of_labels=scenario_of, role_of=role_of, own=own, owner=owner, out_of_mvp=out_of_mvp,
+                        closed=CLOSED, fallback=FALLBACK, today=today, cur=cur, done_reg=DONE_REG,
+                        sprint_label=sprint_label)
+    if not has_wl:
+        print("ВНИМАНИЕ: в выгрузке Jira нет журнала работ (wl) — П1/П2/П10 по факту не посчитаны; "
+              "перевыгрузить fetch_jira_dumps.js")
+
     # ── A1: аналитика стори в Confluence не по шаблону ──
     an_path = a.analytics or max(glob.glob("cf/cf_analytics_*.json") or [""], key=lambda x: os.path.getmtime(x) if x else 0)
     cf_path = a.cf_all or max(glob.glob("cf/cf_all_*.json") or [""], key=lambda x: os.path.getmtime(x) if x else 0)
@@ -865,6 +877,10 @@ def main():
         "deadline_note": "правки в Jira и Confluence — до конца пятницы (МСК): срез дашборда снимается вечером пятницы",
         "max_task_h": MAX_TASK_H,
         "p4_total": n_p4,
+        "plan_checks": [{"code": c, "title": t, "what": w, "why": y, "fix": f} for c, t, w, y, f in plan_hints.PLAN_CHECKS],
+        "plan_load": ph["load"],
+        "plan_total": ph["total"],
+        "plan_has_worklogs": has_wl,
         "timur": {"ticket": "GSD-142836", "items": timur},
         "templates": tmpl_src,
         "a1_total": n_a1,
@@ -875,6 +891,7 @@ def main():
     print(f"OK {a.out}: стори {len(stories)}, задач {len(tasks)}, эпиков {len(epics)}; "
           + "; ".join(f"{o['short']}: {len(o['issues'])} правок, P4 {len(o['p4'])}" for o in out["owners"])
           + f"; без метки {sum(len(o['unlabeled_stories']) for o in owners.values())}; P4 всего {n_p4}; "
+          + f"план П1–П14 {ph['total']}; "
           + f"Тимуру {len(timur)}; A1 (аналитика не по шаблону) {n_a1}; итоговые акты F1–F4 {n_fin} (закрытые с {fin_from}); "
           + f"вне MVP пропущено стори {excluded['stories']}, задач {excluded['tasks']} (реестр {out['registry']})")
 
