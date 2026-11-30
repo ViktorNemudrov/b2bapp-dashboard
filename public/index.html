@@ -911,13 +911,13 @@ function initRiskTooltip(risks){
     if(!r)return;
     riskTipEl.innerHTML=`<strong>${r.id}</strong>${r.desc}<div style="margin-top:5px;font-size:10px;color:var(--mute)">Вероятность ${r.prob} · Влияние ${r.impact}</div><div style="margin-top:4px;font-size:10px">Митигация: ${r.mitigation||'—'}</div><div style="margin-top:2px;font-size:10px;color:var(--mute)">Владелец: ${r.owner||'—'}</div>`;
     riskTipEl.style.display='block';
-    const x=Math.min(e.clientX+14,window.innerWidth-296), y=Math.min(e.clientY+14,window.innerHeight-100);
+    const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296), y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-100);
     riskTipEl.style.left=x+'px';riskTipEl.style.top=y+'px';
   });
   document.addEventListener('mousemove',e=>{
     if(!riskTipEl||riskTipEl.style.display==='none')return;
     if(!e.target.closest('.risk-marker[data-risk]')){riskTipEl.style.display='none';}
-    else{const x=Math.min(e.clientX+14,window.innerWidth-296),y=Math.min(e.clientY+14,window.innerHeight-100);riskTipEl.style.left=x+'px';riskTipEl.style.top=y+'px';}
+    else{const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296),y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-100);riskTipEl.style.left=x+'px';riskTipEl.style.top=y+'px';}
   });
 }
 function placeRiskMarkers(arr){
@@ -1075,13 +1075,13 @@ function initGlossaryTooltips(glossary){
     if(!g)return;
     glsTip.innerHTML=`<strong>${g.term}</strong>${g.definition}`;
     glsTip.style.display='block';
-    const x=Math.min(e.clientX+14,window.innerWidth-296), y=Math.min(e.clientY+14,window.innerHeight-80);
+    const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296), y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-80);
     glsTip.style.left=x+'px';glsTip.style.top=y+'px';
   });
   document.addEventListener('mousemove',e=>{
     if(!glsTip||glsTip.style.display==='none')return;
     if(!e.target.closest('.gls-term')){glsTip.style.display='none';}
-    else{const x=Math.min(e.clientX+14,window.innerWidth-296),y=Math.min(e.clientY+14,window.innerHeight-80);glsTip.style.left=x+'px';glsTip.style.top=y+'px';}
+    else{const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296),y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-80);glsTip.style.left=x+'px';glsTip.style.top=y+'px';}
   });
 }
 

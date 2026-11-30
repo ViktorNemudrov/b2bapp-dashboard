@@ -304,7 +304,7 @@ function setupTreeResizer(){
     resizer.classList.add('g2-dragging');
     document.body.style.userSelect='none';
     const startX=e.clientX, startW=GS.treeWidth;
-    function onMove(ev){ setTreeWidth(startW + (ev.clientX-startX)); }
+    function onMove(ev){ setTreeWidth(startW + (ev.clientX-startX)/uiZ()); }
     function onUp(){
       resizer.classList.remove('g2-dragging');
       document.body.style.userSelect='';
@@ -346,7 +346,7 @@ function setupGanttPan(){
   });
   document.addEventListener('mousemove', e=>{
     if(!dragging) return;
-    scroller.scrollLeft = startLeft - (e.clientX-startX);
+    scroller.scrollLeft = startLeft - (e.clientX-startX)/uiZ();
     const dy=e.clientY-startY;
     if(vScroller) vScroller.scrollTop = startTop - dy;
     else window.scrollTo(window.scrollX, startTop - dy);
@@ -484,7 +484,7 @@ function initGanttTooltip(){
     const h=e.target.closest('[data-tip-html]');
     if(h){
       ganttTipEl.innerHTML=h.dataset.tipHtml; ganttTipEl.style.display='block';
-      ganttTipEl.style.left=Math.min(e.clientX+14,window.innerWidth-296)+'px'; ganttTipEl.style.top=Math.min(e.clientY+14,window.innerHeight-110)+'px';
+      ganttTipEl.style.left=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296)+'px'; ganttTipEl.style.top=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-110)+'px';
       return;
     }
     const t=e.target.closest('.gantt2-bar[data-tip-key]');
@@ -492,13 +492,13 @@ function initGanttTooltip(){
     const d=t.dataset;
     ganttTipEl.innerHTML=`<strong>${d.tipKey}</strong> ${d.tipSummary}<div style="margin-top:5px;font-size:10px;color:var(--mute)">Ресурс: ${d.tipResource||'—'}</div><div style="font-size:10px">Оценка/списано: ${d.tipEst}ч / ${d.tipSpent}ч</div><div style="font-size:10px">${fmtDate(d.tipStart)} → ${fmtDate(d.tipEnd)}</div><div style="font-size:10px;color:var(--mute)">Статус: ${d.tipStatus?statusBadge(d.tipStatus):'—'}</div>${(+d.tipSpent)>(+d.tipEst)&&(+d.tipEst)>0?`<div style="font-size:10px;color:var(--st-over)">▲ сверх оценки: +${Math.round(d.tipSpent-d.tipEst)} ч</div>`:''}${d.tipSprint?`<div style="font-size:10px">Спринт: ${d.tipSprint}${PLAN_SRC[d.tipSrc]?' · '+PLAN_SRC[d.tipSrc]:''}</div>`:''}${d.tipWhy?`<div class="gc-tip-why">${d.tipWhy}</div>`:''}`;
     ganttTipEl.style.display='block';
-    const x=Math.min(e.clientX+14,window.innerWidth-296), y=Math.min(e.clientY+14,window.innerHeight-110);
+    const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296), y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-110);
     ganttTipEl.style.left=x+'px';ganttTipEl.style.top=y+'px';
   });
   document.addEventListener('mousemove',e=>{
     if(!ganttTipEl||ganttTipEl.style.display==='none')return;
     if(!e.target.closest('.gantt2-bar[data-tip-key],[data-tip-html]')){ganttTipEl.style.display='none';}
-    else{const x=Math.min(e.clientX+14,window.innerWidth-296),y=Math.min(e.clientY+14,window.innerHeight-110);ganttTipEl.style.left=x+'px';ganttTipEl.style.top=y+'px';}
+    else{const x=Math.min(e.clientX/uiZ()+14,window.innerWidth/uiZ()-296),y=Math.min(e.clientY/uiZ()+14,window.innerHeight/uiZ()-110);ganttTipEl.style.left=x+'px';ganttTipEl.style.top=y+'px';}
   });
 }
 

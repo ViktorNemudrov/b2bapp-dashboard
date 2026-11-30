@@ -131,6 +131,92 @@ function renderSidebar(){
 }
 window.renderSidebar = renderSidebar;
 
+// ── Вид: размер текста и контраст (Виктор 30.11.2026: «мелкий шрифт, так использовать плохо») ──
+// Шрифты на сайте заданы в px в сотнях мест (CSS, страницы, JS-шаблоны, SVG), поэтому
+// увеличение одного font-size ломало вёрстку. Здесь масштабируется страница целиком
+// (CSS zoom на <html>): текст, отступы и ширины растут вместе — пропорции не едут, а
+// ширина по-прежнему подгоняется под окно. На узких экранах (<900px) масштаб не включаем.
+// Контраст — более светлый «приглушённый» текст и плотнее шрифт; выбор хранится в браузере.
+const VIEW_KEY = 'b2bapp_view';
+const VIEW_SIZES = [['m','Обычный',1],['l','Крупный',1.15],['xl','Очень крупный',1.3]];
+function readView(){ try{ return Object.assign({size:'m',hc:false}, JSON.parse(localStorage.getItem(VIEW_KEY)||'{}')); }catch(_){ return {size:'m',hc:false}; } }
+function applyView(v){
+  const root = document.documentElement, s = VIEW_SIZES.find(x=>x[0]===v.size) || VIEW_SIZES[0];
+  root.style.setProperty('--ui-z', s[2]);
+  root.classList.toggle('ui-hc', !!v.hc);
+  const b = document.getElementById('viewBtn');
+  if(b) b.classList.toggle('view-on', s[0]!=='m' || !!v.hc);
+}
+// Текущий масштаб: координаты мыши и getBoundingClientRect — в экранных px, а left/top и
+// ширины — в px страницы; при позиционировании подсказок делить на uiZ().
+function uiZ(){ return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }
+window.uiZ = uiZ;
+(function(){
+  const st = document.createElement('style');
+  st.textContent =
+    '@media screen and (min-width:900px){html{zoom:var(--ui-z,1)}}'
+  + 'html.ui-hc body{--text:#ffffff;--mute:#bcc7d8;--line:#3a5272;font-weight:600}'
+  + 'html.ui-hc body.light-theme{--text:#0b1524;--mute:#3b4660;--line:#aab7cc}'
+  + 'html.ui-hc [style*="color:#6b7a99"],html.ui-hc [style*="color:#556080"],html.ui-hc [style*="color:#8899bb"],html.ui-hc [style*="color:#99aabb"],html.ui-hc [style*="color:#5a6b85"],html.ui-hc [style*="color:#3d5068"],html.ui-hc [style*="color:#9aa6bb"],html.ui-hc [style*="color:#a9b8cc"]{color:var(--mute)!important}'
+  + '#viewBtn{font-weight:800;letter-spacing:-.5px;margin-left:8px}#viewBtn.view-on{border-color:var(--yel,#FF6B3D);color:var(--yel,#FF6B3D)}'
+  + '.view-pop{position:fixed;z-index:700;min-width:250px;padding:12px 14px;border-radius:12px;background:var(--card,#1a2940);color:var(--text,#e8edf5);border:1px solid var(--line,#253850);box-shadow:0 10px 32px rgba(0,0,0,.45);font-size:13px;font-weight:400}'
+  + '.view-pop h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute,#7f8fa6)}'
+  + '.view-pop .seg{display:flex;gap:4px;margin-bottom:12px}'
+  + '.view-pop .seg button{flex:1;padding:6px 8px;border-radius:8px;border:1px solid var(--line,#253850);background:transparent;color:var(--text,#e8edf5);font:inherit;cursor:pointer;white-space:nowrap}'
+  + '.view-pop .seg button.on{background:var(--yel,#FF6B3D);border-color:var(--yel,#FF6B3D);color:#fff;font-weight:700}'
+  + '.view-pop .hint{font-size:11px;color:var(--mute,#7f8fa6);line-height:1.4}'
+  + '@media print{html{zoom:1!important}}';
+  document.head.appendChild(st);
+  applyView(readView());
+})();
+function mountViewControl(){
+  if(document.getElementById('viewBtn')) return;
+  const theme = document.getElementById('themeBtn');
+  const btn = document.createElement('button');
+  btn.id = 'viewBtn'; btn.type = 'button'; btn.className = 'pdf-btn'; btn.textContent = 'Aa';
+  btn.title = 'Размер текста и контраст';
+  if(theme) theme.insertAdjacentElement('beforebegin', btn);
+  else { btn.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:650'; document.body.appendChild(btn); }
+  let pop = null;
+  const close = ()=>{ if(pop){ pop.remove(); pop = null; } };
+  const render = ()=>{
+    const v = readView();
+    pop.innerHTML = '<h4>Размер текста</h4><div class="seg">'
+      + VIEW_SIZES.map(([k,t])=>`<button type="button" data-size="${k}" class="${v.size===k?'on':''}">${t}</button>`).join('')
+      + '</div><h4>Контраст</h4><div class="seg">'
+      + `<button type="button" data-hc="0" class="${!v.hc?'on':''}">Обычный</button><button type="button" data-hc="1" class="${v.hc?'on':''}">Повышенный</button>`
+      + '</div><div class="hint">Запоминается в этом браузере для всех страниц дашборда. Ещё крупнее — Ctrl и «+».</div>';
+  };
+  const place = ()=>{
+    const z = uiZ(), r = btn.getBoundingClientRect(), W = innerWidth/z;
+    pop.style.top = (r.bottom/z + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.right/z - pop.offsetWidth, W - pop.offsetWidth - 8)) + 'px';
+  };
+  btn.addEventListener('click', e=>{
+    e.stopPropagation();
+    if(pop){ close(); return; }
+    pop = document.createElement('div'); pop.className = 'view-pop'; pop.setAttribute('data-nolink','');
+    render(); document.body.appendChild(pop); place();
+    pop.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const b = ev.target.closest('button'); if(!b) return;
+      const v = readView();
+      if(b.dataset.size) v.size = b.dataset.size;
+      if(b.dataset.hc) v.hc = b.dataset.hc === '1';
+      try{ localStorage.setItem(VIEW_KEY, JSON.stringify(v)); }catch(_){}
+      applyView(v); render(); place();
+    });
+  });
+  document.addEventListener('click', close);
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') close(); });
+  applyView(readView());
+}
+window.mountViewControl = mountViewControl;
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountViewControl);
+else setTimeout(mountViewControl, 0);
+// другие вкладки дашборда подхватывают выбор сразу
+window.addEventListener('storage', e=>{ if(e.key===VIEW_KEY) applyView(readView()); });
+
 // ── jiraLink (C19) ──────────────────────────────────────────────
 function jiraLink(key){
   if(!key) return '';
@@ -267,8 +353,8 @@ window.stageTasksHtml = stageTasksHtml;
   function show(el){ ensure(); entered=false;
     body.innerHTML=el.getAttribute('data-pop-html');
     veil.style.display='block'; pop.style.display='block';
-    const r=el.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight;
-    let x=Math.min(r.left, innerWidth-w-8), y=r.bottom+6; if(y+h>innerHeight-8) y=Math.max(8, r.top-h-6);
+    const z=uiZ(), b=el.getBoundingClientRect(), r={left:b.left/z,top:b.top/z,bottom:b.bottom/z}, w=pop.offsetWidth, h=pop.offsetHeight, iw=innerWidth/z, ih=innerHeight/z;
+    let x=Math.min(r.left, iw-w-8), y=r.bottom+6; if(y+h>ih-8) y=Math.max(8, r.top-h-6);
     pop.style.left=Math.max(8,x)+'px'; pop.style.top=y+'px'; }
   document.addEventListener('click',e=>{ const el=e.target.closest&&e.target.closest('[data-pop-html]');
     if(el && !(pop&&pop.contains(el))){ e.preventDefault(); show(el); } });
