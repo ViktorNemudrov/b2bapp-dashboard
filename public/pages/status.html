@@ -581,7 +581,7 @@ function vpRoadmapSvg(rm){
   const lg=['done','wip','backlog'].map((s,i)=>`<rect x="${X0+i*100}" y="${H-14}" width="14" height="10" rx="3" fill="${COL[s]}"/><text x="${X0+18+i*100}" y="${H-5}" font-size="11" fill="var(--text)">${LBL[s]}</text>`).join('')
     +`<path d="M${X0+310} ${H-15} l5 5 l-5 5 l-5 -5 z" fill="var(--blue)"/><text x="${X0+320}" y="${H-5}" font-size="11" fill="var(--text)">веха</text>`
     +`<rect x="${X0+370}" y="${H-14}" width="14" height="10" rx="3" fill="${COL.backlog}" fill-opacity=".45" stroke="${COL.backlog}" stroke-dasharray="3 2"/><text x="${X0+388}" y="${H-5}" font-size="11" fill="var(--text)">срок не подтверждён</text>`
-    +`<text x="12" y="${H-5}" font-size="11" fill="var(--mute)">[A] конфликт · [B] бандл · [C] данные/ЕЛК · [D] юр.</text>`;
+    +`<text x="12" y="${H-5}" font-size="11" fill="var(--mute)">[A] конфликт · [B] продажи · [C] BFF и звонки · [D] юр.</text>`;
   return `<svg class="vp-rm-svg" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:900px;font-family:inherit" xmlns="http://www.w3.org/2000/svg">${g}${lg}</svg>`;
 }
 function openVpRoadmap(){
