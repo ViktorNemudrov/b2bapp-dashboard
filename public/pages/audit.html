@@ -32,6 +32,11 @@ details.au-det summary{cursor:pointer;font-weight:600;font-size:13px;margin:6px 
 .au-a1 .lbl{font-weight:700;font-size:12px;margin-top:6px}
 .au-up{float:right;font-size:12px;font-weight:400}
 /* разделы страницы аналитика — сворачиваются, между ними линия (Виктор 02.12.2026) */
+.au-stabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;padding-bottom:10px;border-bottom:2px solid var(--line)}
+.au-stab{font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--mute);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.au-stab.active{color:var(--text);border-color:var(--yel);box-shadow:inset 0 -2px 0 var(--yel);font-weight:700}
+.au-spane{display:none}.au-spane.active{display:block}
+details.au-leg{margin:0 0 10px}details.au-leg .tbl td{font-size:12px}
 details.au-blk{border-top:2px solid var(--line);margin:14px 0 0;padding:4px 0 0;scroll-margin-top:70px}
 details.au-blk>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 0}
 details.au-blk>summary::-webkit-details-marker{display:none}
@@ -216,20 +221,31 @@ fetch('../data/audit.json?t='+Date.now()).then(r=>{ if(!r.ok) throw new Error('n
   const own=a.owners.filter(o=>o.scenarios&&o.scenarios.length).map(o=>`${esc(o.name)} — ${o.scenarios.map(esc).join(', ')}`).join('; ');
   const nav=(o,items)=>`<nav class="au-nav">${items.filter(x=>x[2]).map(([id,t,n])=>`<a href="#${o.id}-${id}">${t} ${n}</a>`).join('')}</nav>`;
   // Разделы страницы аналитика сворачиваются; в заголовке — сколько внутри правок (Виктор 02.12.2026).
-  let COLL={}; try{ COLL=JSON.parse(localStorage.getItem('au-collapsed')||'{}'); }catch(_){}
-  const blk=(o,id,title,n,body)=>`<details class="au-blk" id="${o.id}-${id}"${COLL[id]?'':' open'}><summary><h3>${title}</h3><span class="au-n${n?'':' z'}">${n}</span></summary>${body}</details>`;
-  const planT=o=>planTable((o.plan||[]).map(x=>Object.assign({title:((a.plan_checks||[]).find(c=>c.code===x.check)||{}).title},x)),false);
-  const pane=o=>`<div class="au-pane au-sec" id="${o.id}"><h2>Исправить — ${esc(o.name)}</h2>
-      <p class="au-sub">${o.issues.length} правок оформления, ${(o.finance||[]).length} замечаний для итоговых актов, ${o.p4.length} отстающих этапов, ${(o.plan||[]).length} подсказок к «Плану ручному», ${(o.analytics||[]).length} страниц аналитики не по шаблону${o.unlabeled_stories.length?`, ${o.unlabeled_stories.length} стори без метки сценария`:''}.${o.scenarios&&o.scenarios.length?` Сценарии: ${o.scenarios.map(esc).join(', ')}.`:''}${o.fallback?' Сюда же — задачи без сценария и стори вне реестра.':''} Разделы сворачиваются щелчком по заголовку.</p>
-      ${nav(o,[['fin','Итоговые акты',(o.finance||[]).length],['fmt','Оформление',o.issues.length],['sc','Сценарии',(o.scenario_checks||[]).length],['p4','Отстаёт от плана',o.p4.length],['plan','План ручной',(o.plan||[]).length],['a1','Аналитика по шаблону',(o.analytics||[]).length],['unl','Без метки',o.unlabeled_stories.length]])}
-      ${(o.finance||[]).length?blk(o,'fin','Итоговые акты: поля для актов ВК-ИТ (F1–F4)',(o.finance||[]).length,`<p class="au-sub">Все закрытые задачи со списаниями — по ним финансы собирают квартальные акты из «Бизнес-описания»; бизнес-описание обязательно у каждой (галочка «Не добавлять описание» не освобождает); проверка по всему проекту, вне MVP — у РП.</p>${finBlock(o,a)}`):''}
-      ${blk(o,'fmt','Оформление',o.issues.length,issuesBlock(o))}
-      ${(o.scenario_checks||[]).length?blk(o,'sc','Сценарии: отметка о завершении',(o.scenario_checks||[]).length,scBlock(o)):''}
-      ${blk(o,'p4','Отстаёт от плана (P4)',o.p4.length,p4Block(o))}
-      ${blk(o,'plan','«План ручной»: подсказки',(o.plan||[]).length,`<p class="au-sub">Где сетка «Плана ручного» расходится с Jira: списаниями, спринтами, статусами, прогнозом ганта и отпусками. Что значит каждая проверка и уровни важности — во вкладке «Глоссарий».</p>${planT(o)}`)}
-      ${blk(o,'a1','Аналитика в Confluence по шаблону (A1)',(o.analytics||[]).length,a1Block(o,a))}
-      ${o.unlabeled_stories.length?blk(o,'unl','Стори без метки сценария — определить сценарий и проставить метку',o.unlabeled_stories.length,`<p class="au-keys">${o.unlabeled_stories.map(jk).join(', ')}</p>`):''}
-    </div>`;
+  // Страница аналитика — вкладки по разделам (Виктор 02.12.2026: «в аудите тоже на вкладки, а то простынка»);
+  // на вкладке — сколько внутри правок. В каждом разделе — что значат коды и на что влияют ошибки.
+  let SUBT=null; try{ SUBT=localStorage.getItem('au-subtab'); }catch(_){}
+  const GL={}; (a.glossary||[]).forEach(g=>GL[g.code]=g);
+  const PC={}; (a.plan_checks||[]).forEach(c=>PC[c.code]=c);
+  const codesOf=arr=>[...new Set(arr.flatMap(x=>String(x||'').split(/\s*,\s*/)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ru',{numeric:true}));
+  const legend=codes=>{ const rows=codes.map(c=>GL[c]?`<tr><td><span class="badge badge-blue">${esc(c)}</span></td><td>${esc(GL[c].text)}</td><td>${esc(GL[c].impact||'')}</td></tr>`:
+      PC[c]?`<tr><td><span class="badge badge-blue">${esc(c)}</span></td><td><b>${esc(PC[c].title)}</b></td><td>${esc(PC[c].why)}</td></tr>`:'').join('');
+    return rows?`<details class="au-det au-leg"><summary>Что значат коды в этом разделе и на что влияют ошибки (${codes.length})</summary><table class="tbl au-gl" data-nosort><thead><tr><th>Код</th><th>Что не так</th><th>На что влияет</th></tr></thead><tbody>${rows}</tbody></table></details>`:''; };
+  const planT=o=>planTable((o.plan||[]).map(x=>Object.assign({title:(PC[x.check]||{}).title},x)),false);
+  const secs=o=>[
+    ['fin','Итоговые акты',(o.finance||[]).length,()=>`<p class="au-sub">Все закрытые задачи со списаниями — по ним финансы собирают квартальные акты из «Бизнес-описания»; бизнес-описание обязательно у каждой (галочка «Не добавлять описание» не освобождает); проверка по всему проекту, вне MVP — у РП.</p>${legend(codesOf((o.finance||[]).map(x=>x.check)))}${finBlock(o,a)}`,(o.finance||[]).length>0],
+    ['fmt','Оформление',o.issues.length,()=>`${legend(codesOf(o.issues.map(x=>x.check)))}${issuesBlock(o)}`,true],
+    ['sc','Сценарии',(o.scenario_checks||[]).length,()=>`<p class="au-sub">Отметка о завершении сценария в реестре и Jira.</p>${legend(codesOf((o.scenario_checks||[]).map(x=>x.check)))}${scBlock(o)}`,(o.scenario_checks||[]).length>0],
+    ['p4','Отстаёт от плана',o.p4.length,()=>`${legend(o.p4.length?['P4']:[])}${p4Block(o)}`,true],
+    ['plan','План ручной',(o.plan||[]).length,()=>`<p class="au-sub">Где сетка «Плана ручного» расходится с Jira: списаниями, спринтами, статусами, прогнозом ганта и отпусками. Подробное описание проверок и уровней важности — во вкладке «Глоссарий».</p>${legend(codesOf((o.plan||[]).map(x=>x.check)).sort((x,y)=>parseInt(x.slice(1))-parseInt(y.slice(1))))}${planT(o)}`,true],
+    ['a1','Аналитика по шаблону',(o.analytics||[]).length,()=>`${legend((o.analytics||[]).length?['A1']:[])}${a1Block(o,a)}`,true],
+    ['unl','Без метки',o.unlabeled_stories.length,()=>`<p class="au-sub">Стори без метки сценария — определить сценарий и проставить метку.</p>${legend(['S5'])}<p class="au-keys">${o.unlabeled_stories.map(jk).join(', ')}</p>`,o.unlabeled_stories.length>0],
+  ].filter(x=>x[4]);
+  const pane=o=>{ const ss=secs(o), cur=(ss.find(x=>x[0]===SUBT)||ss.find(x=>x[2])||ss[0])[0];
+    return `<div class="au-pane au-sec" id="${o.id}"><h2>Исправить — ${esc(o.name)}</h2>
+      <p class="au-sub">${o.issues.length} правок оформления, ${(o.finance||[]).length} замечаний для итоговых актов, ${o.p4.length} отстающих этапов, ${(o.plan||[]).length} подсказок к «Плану ручному», ${(o.analytics||[]).length} страниц аналитики не по шаблону${o.unlabeled_stories.length?`, ${o.unlabeled_stories.length} стори без метки сценария`:''}.${o.scenarios&&o.scenarios.length?` Сценарии: ${o.scenarios.map(esc).join(', ')}.`:''}${o.fallback?' Сюда же — задачи без сценария и стори вне реестра.':''}</p>
+      <div class="au-stabs">${ss.map(([id,t,n])=>`<button type="button" class="au-stab${id===cur?' active':''}" data-s="${id}">${t}<span class="au-n${n?'':' z'}">${n}</span></button>`).join('')}</div>
+      ${ss.map(([id,t,n,body])=>`<div class="au-spane${id===cur?' active':''}" id="${o.id}-${id}" data-s="${id}">${body()}</div>`).join('')}
+    </div>`; };
   document.getElementById('root').innerHTML=`
     <p class="au-lead">Что поправить в Jira и Confluence, чтобы гант и этапы сценариев показывали реальную картину — по ответственным за сценарий (колонка «Владелец» реестра MVP v.2; задача относится к ответственному за сценарий своей стори, а если сценарий за РП или его нет — к аналитику-исполнителю задачи). <b>${esc(a.deadline_note||'')}</b>. Охват — только MVP: ${sc.stories} стори, ${sc.tasks} задач${sc.excluded_tasks!=null?` (вне MVP — ${sc.excluded_stories} стори и ${sc.excluded_tasks} задач — проверяются так же, с пометкой «вне MVP»: SH — у Шевченко, стори аналитика — у него, остальное — у РП)`:''}, данные Jira на ${fmtDate(a.jira_collected_at||a.generated_at)}, текущий — Спринт ${a.current_sprint}. «Отстаёт от плана» (P4) — те же этапы, что заштрихованы на виде <a href="gantt.html?view=stages">«Этапы по сценариям»</a> (${a.p4_total})${mp.version?`, «План ручной» v${esc(mp.version)}`:''}. Расшифровка кодов проверок — во вкладке «Глоссарий».</p>
     <div class="au-tabs" id="tabs" role="tablist">${tabs.map(t=>`<button class="au-tab" data-t="${t.id}">${esc(t.label)}${t.n!=null?`<span class="n">${t.n}</span>`:''}</button>`).join('')}</div>
@@ -239,12 +255,13 @@ fetch('../data/audit.json?t='+Date.now()).then(r=>{ if(!r.ok) throw new Error('n
       <h3 id="gloss-plan">«План ручной»: уровни важности</h3><div class="pl-lv">${(a.plan_levels||[]).map(l=>`<div><span class="pl-sev ${esc(l.sev)}">${esc(l.name)}</span> ${esc(l.text)}</div>`).join('')}</div>
       <details class="au-det"><summary>Проверки «Плана ручного» П1–П${(a.plan_checks||[]).length}: что проверяем, почему важно, как исправить</summary>${planRules(a)}</details>
       <h3>Остальные проверки</h3>
-      <table class="tbl au-gl"><thead><tr><th>Код</th><th>Что значит</th></tr></thead><tbody>${(a.glossary||[]).map(g=>`<tr><td>${esc(g.code)}</td><td>${esc(g.text)}</td></tr>`).join('')}</tbody></table>
+      <table class="tbl au-gl"><thead><tr><th>Код</th><th>Что значит</th><th>На что влияет</th></tr></thead><tbody>${(a.glossary||[]).map(g=>`<tr><td>${esc(g.code)}</td><td>${esc(g.text)}</td><td>${esc(g.impact||'')}</td></tr>`).join('')}</tbody></table>
       <p class="au-sub" style="margin-top:10px">Ответственный — колонка «Владелец» реестра MVP v.2 (${esc(a.registry||'')}): ${own}. Если сценарий за РП или без сценария — находка уходит аналитику-исполнителю задачи, иначе аналитику, который последним менял её привязку, иначе исполнителю стори; кого не нашли — на разбор РП. Вне MVP (метка «вне_MVP», сценарий SH, эпики вне 10 MVP-эпиков) — те же проверки, с пометкой «вне MVP»: сценарий SH — у Шевченко, стори ведёт аналитик — у него, остальное — у РП. T7 — задачи с оценкой больше ${a.max_task_h||16} ч в «Бэклоге» и «Ready for DEV». A1 сверяет заголовки страниц аналитики, на которые ссылаются стори и их задачи [BA], с шаблонами в Confluence${a.templates&&a.templates.analytics?` («${esc(a.templates.analytics.title)}» v${a.templates.analytics.version}${a.templates.uc?`, «${esc(a.templates.uc.title)}» v${a.templates.uc.version}`:''})`:''}: проверяются страницы «Аналитика: …», с кодом сценария в названии и BC-NN; паспорта доменов (BI-NN), постановки на дизайн и неактуальные — нет. Не флагуем: «Основание», перерасход, «Waiting for release» в текущем спринте, задачи эпика B2BAPP-1 без префикса.</p>
     </div>`;
   initFilters(); initMarks();
-  document.querySelectorAll('details.au-blk').forEach(d=>d.addEventListener('toggle',()=>{ const k=d.id.replace(/^o\d+-/,''); COLL[k]=!d.open; try{ localStorage.setItem('au-collapsed',JSON.stringify(COLL)); }catch(_){} }));
-  document.getElementById('root').addEventListener('click',e=>{ const a_=e.target.closest('.au-nav a'); if(!a_) return; const d=document.querySelector(a_.getAttribute('href')); if(d&&d.tagName==='DETAILS') d.open=true; });
+  const subShow=(pane,sid)=>{ pane.querySelectorAll('.au-stab').forEach(b=>b.classList.toggle('active',b.dataset.s===sid));
+    pane.querySelectorAll('.au-spane').forEach(p=>p.classList.toggle('active',p.dataset.s===sid)); try{ localStorage.setItem('au-subtab',sid); }catch(_){} };
+  document.getElementById('root').addEventListener('click',e=>{ const b=e.target.closest('.au-stab'); if(b) subShow(b.closest('.au-pane'),b.dataset.s); });
   const cb=document.getElementById('timurCopy');
   if(cb) cb.onclick=()=>navigator.clipboard.writeText(timurText(a.timur)).then(()=>{ cb.textContent='Скопировано'; setTimeout(()=>cb.textContent='Скопировать',1500); });
   const show=id=>{ document.querySelectorAll('.au-tab').forEach(x=>x.classList.toggle('active',x.dataset.t===id));
@@ -255,7 +272,8 @@ fetch('../data/audit.json?t='+Date.now()).then(r=>{ if(!r.ok) throw new Error('n
   const h=location.hash.slice(1), hEl=h?document.getElementById(h):null, paneId=hEl?(hEl.closest('.au-pane')||{}).id:null;
   let saved=null; try{ saved=localStorage.getItem('au-tab'); }catch(_){}
   show(paneId||(saved&&document.getElementById(saved)?saved:tabs[0].id));
-  if(hEl&&!hEl.classList.contains('au-pane')) hEl.scrollIntoView();
+  if(hEl&&hEl.classList.contains('au-spane')) subShow(hEl.closest('.au-pane'),hEl.dataset.s);
+  else if(hEl&&!hEl.classList.contains('au-pane')) hEl.scrollIntoView();
 }).catch(e=>{ document.getElementById('root').innerHTML='<div class="empty">Данные аудита ещё не сгенерированы.</div>'; });
 });
 </script></div><!-- /main --></div><!-- /layout -->

@@ -301,11 +301,14 @@ fetch('../data/data.json?t='+Date.now()).then(r=>r.json()).then(d=>{ normalizeSp
   const sgn=n=>(n>0?'+':'')+n;
   const chgList=(title,arr,fmt)=>arr&&arr.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">${title} — ${arr.length}</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${arr.map(fmt).join('')}</ul></details>`:'';
   const tLine=x=>`<li>${esc(x.key)} ${esc(x.summary)} <span class="sub">· ${esc(sur(x.resource))} · ${x.estimateH} ч${x.status?' · '+esc(x.status):''}${x.planEnd?' · по плану до '+dm(x.planEnd):''}</span></li>`;
-  const changesCard=!chg?'':(()=>{
+  // Период сравнения выбирается (Виктор 02.12.2026): прошлый срез / неделя / месяц / квартал / полгода — changes.json.
+  const CHG_P=[['prev','С прошлого среза'],['week','За неделю'],['month','За месяц'],['quarter','За квартал'],['half','За полгода']];
+  const changesHtml=(chg,pk)=>!chg?'':(()=>{
     const [e0,e1]=chg.criticalEnd||[], sh=chg.shiftWorkdays||0;
     const [h0,h1]=chg.hoursTotal||[0,0], [s0,s1]=chg.hoursSpent||[0,0];
     const shCol=sh>0?'var(--err)':sh<0?'var(--ok)':'var(--blue)';
-    return `<div class="card" style="margin-top:12px"><h3><span class="dot" style="background:${shCol}"></span>Что изменилось с прошлого среза <span class="sub" style="font-weight:400">${fmtDate(chg.since)} → ${fmtDate(d.updated)}</span></h3>
+    return `<div class="card" style="margin-top:12px"><h3><span class="dot" style="background:${shCol}"></span>Что изменилось <span class="sub" style="font-weight:400">${fmtDate(chg.since)} → ${fmtDate(d.updated)}</span></h3>
+      <div class="chg-sw" style="display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px">${CHG_P.map(([k,t])=>`<button type="button" data-p="${k}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:8px;cursor:pointer;border:1px solid ${k===pk?'var(--yel)':'var(--line)'};background:${k===pk?'var(--yel)':'transparent'};color:${k===pk?'#fff':'var(--text)'}">${t}</button>`).join('')}</div>${chg.fallback?`<p class="sub" style="margin:-4px 0 8px">Срезы с нынешним скоупом MVP есть с 21.09.26 — сравнение с самым ранним из них.</p>`:''}
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         ${chip('Прогноз завершения', e0===e1?`${dmy(e1)} — без изменений`:`${dmy(e0)} → ${dmy(e1)} (${sgn(sh)} раб. дн.)`, shCol)}
         ${chip('Объём', `${h0} → ${h1} ч (${sgn(h1-h0)})`, h1>h0?'var(--warn)':'var(--blue)')}
@@ -323,6 +326,11 @@ fetch('../data/data.json?t='+Date.now()).then(r=>r.json()).then(d=>{ normalizeSp
       ${chgList('Не успели к сроку по прошлому плану (перенесены вперёд)',chg.missed,tLine)}
       ${chgList('Перерасход часов вырос',chg.overrun,x=>`<li>${esc(x.key)} ${esc(x.summary)} <span class="sub">· списано ${x.spentH} ч при оценке ${x.estimateH} ч (+${x.deltaH} ч)</span></li>`)}
     </div>`;})();
+  const changesCard=chg?`<div id="chgCard">${changesHtml(chg,'prev')}</div>`:'';
+  let CHG_ALL=null;
+  document.addEventListener('click',e=>{ const b=e.target.closest('#chgCard .chg-sw button'); if(!b) return; const k=b.dataset.p;
+    const draw=()=>{ const c=k==='prev'?chg:(CHG_ALL&&CHG_ALL.periods||{})[k]; $('chgCard').innerHTML=c?changesHtml(c,k):changesHtml(chg,'prev').replace('</h3>','</h3><p class="sub">Для этого периода нет среза.</p>'); };
+    if(CHG_ALL||k==='prev') draw(); else fetch('../data/changes.json?t='+Date.now()).then(r=>r.json()).then(x=>{ CHG_ALL=x; draw(); }).catch(()=>{ CHG_ALL={periods:{}}; draw(); }); });
   // Карусель спринтов (Виктор 12.11.2026): по умолчанию — прошлый закрытый и текущий;
   // стрелка ← сдвигает окно на спринт назад, → — обратно; на краях стрелка пропадает.
   const spCard=n=>{ const s=spBy[n], gl=gBy[n], isCur=n===sp.currentSprint;
@@ -489,6 +497,7 @@ fetch('../data/data.json?t='+Date.now()).then(r=>r.json()).then(d=>{ normalizeSp
         ${c.done.length?`<details class="st-more"><summary>Стали зелёными — ${c.done.length}</summary><p class="sub">${c.done.map(x=>esc(x.code+' '+x.stage)).join(', ')}</p></details>`:''}`;
     }
     el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="t6-lbl">Сравнить со срезом:</span><select id="t6cmpSel"><option value="">— не сравнивать —</option>${opts}</select>${SNAPS?line:'<span class="sub">загружаю срезы…</span>'}</div>${body}`;
+    periodPresets($('t6cmpSel'), v=>{ const m=String(v).match(/(\d{4}-\d{2}-\d{2})/); return m?m[1]:null; });
     $('t6cmpSel').onchange=e=>{ T6C.sel=e.target.value||null; const x=(SNAPS||[]).find(y=>y.id===T6C.sel); T6C.diff=x?planDiff(x.mp):null; cmpPanel(); renderT6(); };
   }
   function renderT6(){

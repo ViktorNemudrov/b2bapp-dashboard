@@ -785,7 +785,7 @@ function workSecondsBetween(from, to){
 function updateCountdown(){
   const now=new Date();
   const diff = DEADLINE - now;
-  if(diff<=0){$('cdWD').textContent='0';$('cdWH').textContent='00';$('cdWM').textContent='00';$('cdCalDays').textContent='Веха наступила';return;}
+  if(diff<=0){$('cdWD').textContent='0';$('cdWH').textContent='00';$('cdWM').textContent='00';$('cdCalDays').textContent='Цель 10.12.26 пройдена — дальше идём итерациями по спринтам';return;}
   const calDays=Math.floor(diff/86400000);
   const ch=Math.floor((diff%86400000)/3600000), cm=Math.floor((diff%3600000)/60000);
   const workDays=Math.floor(workSecondsBetween(now, DEADLINE)/((WORK_END_H-WORK_START_H)*3600));

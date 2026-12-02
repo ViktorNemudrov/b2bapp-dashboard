@@ -840,8 +840,11 @@ def health(*, ctx, gv, data, full_issues, today, cur, closed, role_of, sprint_la
     # Н15: горизонт плана
     active = [c for c, r in rowmap.items() if r.get("cells") and not r.get("completed")]
     L_ = max([n for c in active for n in cur_cells.get(c, {})] or [cur])
-    out["horizon"] = {"lastSprint": L_, "current": cur, "ahead": L_ - cur, "openScenarios": len(active),
-                      "flag": L_ - cur < 3 and len(active) >= 3,
+    # Спринты после последнего заведённого в Jira ещё не созданы (Виктор 02.12.2026: «Спринт 8 — не конец, заведу
+    # ещё») — план, дошедший до последнего спринта Jira, считаем нормой.
+    last_jira = max([n for n, x in sp_by.items() if x.get("jiraId")] or [cur])
+    out["horizon"] = {"lastSprint": L_, "current": cur, "ahead": L_ - cur, "openScenarios": len(active), "lastJiraSprint": last_jira,
+                      "flag": L_ - cur < 3 and len(active) >= 3 and L_ < last_jira,
                       "lastSprintDates": [sp_by.get(L_, {}).get("start"), sp_by.get(L_, {}).get("end")]}
 
     # Н18: смещение оценок по ролям за последние 6 закрытых спринтов

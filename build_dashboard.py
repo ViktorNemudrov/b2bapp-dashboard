@@ -1436,6 +1436,35 @@ def baselines_path(data_path):
     return os.path.join(os.path.dirname(os.path.abspath(data_path)), "baselines.json")
 
 
+# «Что изменилось» за выбранный период (Виктор 02.12.2026: «сравнивать месяц с месяцем, квартал с кварталом,
+# полугодие с полугодием — оставить выбирать»). Берём последний срез не позже «сегодня − период»; срезы с
+# прежним скоупом (весь бэклог, до 21.09.2026) не берём — если среза нужной давности нет, берём самый ранний
+# срез MVP и помечаем fallback.
+CHANGE_PERIODS = [("prev", "с прошлого среза", 0), ("week", "за неделю", 7), ("month", "за месяц", 30),
+                  ("quarter", "за квартал", 91), ("half", "за полгода", 182)]
+MVP_SCOPE_FROM = "2026-09-21"
+
+
+def calc_changes_by(bl, items, res_name, crit_end_iso, today, hours_total, hours_spent):
+    ok = [b for b in bl if b.get("items") and (b.get("ts") or "")[:10] >= MVP_SCOPE_FROM
+          and (b.get("ts") or "")[:10] < today.isoformat()]
+    out = {}
+    for key, label, days in CHANGE_PERIODS:
+        if not ok:
+            break
+        if days == 0:
+            ref, fb = ok[-1], False
+        else:
+            lim = (today - timedelta(days=days)).isoformat()
+            older = [b for b in ok if (b.get("ts") or "")[:10] <= lim]
+            ref, fb = (older[-1], False) if older else (ok[0], True)
+        c = calc_changes(ref, items, res_name, crit_end_iso, today, hours_total, hours_spent)
+        if c:
+            c.update({"period": key, "periodLabel": label, "fallback": fb})
+            out[key] = c
+    return out
+
+
 def load_baselines(data_path, old):
     p = baselines_path(data_path)
     if os.path.exists(p):
@@ -1634,6 +1663,9 @@ def run_gantt(args):
     res_name = {r["id"]: r.get("name") or r["id"] for r in resources}
     prev_bl = next((b for b in reversed(bl) if b.get("items")), None)
     new["changes"] = calc_changes(prev_bl, items, res_name, crit_end_iso, today, hours_total, hours_spent)
+    # отдельным файлом рядом с data.json: его грузит только «Статус для руководства» (data.json грузят все страницы)
+    json.dump({"generatedAt": now_iso, "periods": calc_changes_by(bl, items, res_name, crit_end_iso, today, hours_total, hours_spent)},
+              open(os.path.join(os.path.dirname(os.path.abspath(args.out)), "changes.json"), "w", encoding="utf-8"), ensure_ascii=False)
     bl.append({
         "id": bl_id,
         "ts": now_iso,

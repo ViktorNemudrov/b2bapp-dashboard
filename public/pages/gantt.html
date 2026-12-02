@@ -1290,6 +1290,7 @@ function renderGanttV2(){
       .map(({b,i})=>`<option value="${i}">${String(b.label||b.ts).replace(/(\d\d\.\d\d\.)20(\d\d)/g,'$1$2')}${b.criticalEnd?` · конец ${fmtDate(b.criticalEnd)}`:''}</option>`).join('');
     blSel.dataset.populated='1';
     blSel.onchange=selectBaseline;
+    periodPresets(blSel, v=>{ const b=(data.baselines||[])[+v]; return b&&b.ts?String(b.ts).slice(0,10):null; });
   }
   renderComparePanel();
 

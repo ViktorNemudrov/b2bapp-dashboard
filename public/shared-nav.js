@@ -459,6 +459,42 @@ function linkifyIn(root){
 }
 window.linkifyIn = linkifyIn;
 
+// ── Быстрый выбор среза для сравнения: неделя / месяц / квартал / полгода (Виктор 02.12.2026) ──
+// periodPresets(select, dateOf): перед выпадающим списком срезов — кнопки; кнопка выбирает срез не позже
+// «сегодня − период» (если такого нет — самый ранний) и вызывает обычный onchange списка. Срезы до 21.09.2026
+// не берём: тогда считался весь бэклог, а не скоуп MVP, — сравнение с ними вводит в заблуждение.
+const PERIOD_MIN_DATE = '2026-09-21';
+const PERIOD_PRESETS = [['Неделя', 7], ['Месяц', 30], ['Квартал', 91], ['Полгода', 182]];
+function periodPresets(sel, dateOf){
+  if(!sel || sel.dataset.presets === '1') return;
+  sel.dataset.presets = '1';
+  const box = document.createElement('span');
+  box.className = 'period-presets';
+  box.style.cssText = 'display:inline-flex;gap:3px;margin-right:6px;flex-wrap:wrap';
+  PERIOD_PRESETS.forEach(([t, days]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = t; b.title = 'Сравнить со срезом ' + t.toLowerCase() + ' назад';
+    b.style.cssText = 'font:inherit;font-size:11.5px;padding:2px 8px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer';
+    b.onclick = () => {
+      const lim = new Date(); lim.setDate(lim.getDate() - days);
+      const limIso = localISO(lim);
+      const opts = [...sel.options].filter(o => o.value !== '').map(o => ({o, d: dateOf(o.value)})).filter(x => x.d && x.d >= PERIOD_MIN_DATE);
+      if(!opts.length) return;
+      const older = opts.filter(x => x.d <= limIso).sort((a, b) => b.d.localeCompare(a.d));
+      const pick = older[0] || opts.sort((a, b) => a.d.localeCompare(b.d))[0];
+      sel.value = pick.o.value;
+      note.textContent = older[0] ? '' : 'срезы MVP есть с 21.09.26 — взят самый ранний';
+      box.querySelectorAll('button').forEach(x => { const on = x === b; x.style.background = on ? 'var(--yel)' : 'transparent'; x.style.color = on ? '#fff' : 'var(--text)'; x.style.borderColor = on ? 'var(--yel)' : 'var(--line)'; });
+      sel.dispatchEvent(new Event('change'));
+    };
+    box.appendChild(b);
+  });
+  const note = document.createElement('span'); note.style.cssText = 'font-size:11px;color:var(--mute);align-self:center';
+  box.appendChild(note);
+  sel.parentNode.insertBefore(box, sel);
+}
+window.periodPresets = periodPresets;
+
 // ── Сортировка любой таблицы по клику на заголовок (Виктор 02.12.2026: «у всех таблиц должна быть сортировка») ──
 // Работает на всех страницах без подключения: клик по ячейке первой строки заголовка сортирует строки
 // (числа, часы, проценты, даты дд.мм.гг — как числа; остальное — по алфавиту), повторный клик — в обратную сторону.
