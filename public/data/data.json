@@ -16870,10 +16870,11 @@
             "FE": "done",
             "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 1,
           "lastSprint": 5,
-          "phase": "completed"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Развитие бизнеса",
@@ -17038,10 +17039,11 @@
             "FE": "done",
             "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 1,
           "lastSprint": 5,
-          "phase": "completed"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Развитие бизнеса",
@@ -17380,10 +17382,11 @@
             "FE": "done",
             "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 1,
           "lastSprint": 5,
-          "phase": "completed"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Развитие бизнеса",
@@ -17915,18 +17918,19 @@
             }
           },
           "state": {
-            "AN": "passed",
+            "AN": "done",
             "DS": "done",
-            "BE": "active",
-            "BE1": "active",
-            "BE2": "active",
+            "BE": "done",
+            "BE1": "done",
+            "BE2": "done",
             "FE": "done",
-            "QA": "active"
+            "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 6,
           "lastSprint": 7,
-          "phase": "now"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Платформа/Ядро",
@@ -18684,18 +18688,19 @@
             }
           },
           "state": {
-            "AN": "passed",
-            "DS": "passed",
+            "AN": "done",
+            "DS": "done",
             "BE": "done",
             "BE1": "done",
             "BE2": "done",
             "FE": "done",
             "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 0,
           "lastSprint": 1,
-          "phase": "completed"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Платформа/Ядро",
@@ -19812,17 +19817,18 @@
           },
           "state": {
             "AN": "done",
-            "DS": "todo",
-            "BE": "todo",
-            "BE1": "todo",
-            "BE2": "todo",
-            "FE": "todo",
-            "QA": "todo"
+            "DS": "done",
+            "BE": "done",
+            "BE1": "done",
+            "BE2": "done",
+            "FE": "done",
+            "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 0,
           "lastSprint": 3,
-          "phase": "completed"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Платформа/Ядро",
@@ -20041,18 +20047,19 @@
             }
           },
           "state": {
-            "AN": "passed",
-            "DS": "passed",
-            "BE": "todo",
-            "BE1": "todo",
-            "BE2": "todo",
-            "FE": "active",
-            "QA": "todo"
+            "AN": "done",
+            "DS": "done",
+            "BE": "done",
+            "BE1": "done",
+            "BE2": "done",
+            "FE": "done",
+            "QA": "done"
           },
-          "completed": false,
+          "completed": true,
           "firstSprint": 7,
           "lastSprint": 8,
-          "phase": "next"
+          "phase": "completed",
+          "completedBy": "manual"
         },
         {
           "contour": "Платформа/Ядро",

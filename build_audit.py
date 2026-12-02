@@ -63,6 +63,8 @@ GLOSSARY = [
     ("S5", "у стори нет метки сценария (OB1, PL9, NAI…) — метка обязательна, префикса в названии мало: проставить метку"),
     ("S6", "в стори только аналитик [BA], нет задач разработки"),
     ("S11", "стори в «Разработке», а задач в ней нет — завести задачи (с Part-связью на стори) или вернуть стори в «Бэклог»"),
+    ("S13", "стори положена в спринт Jira — в спринт кладём только задачи, стори в спринте искажает объём спринта и доску; "
+            "убрать стори из спринта (Виктор 02.12.2026)"),
     ("T1", "у задачи нет префикса роли ([BE]/[FE]/[BA]…)"),
     ("T3", "тип задачи не совпадает с ролью в префиксе"),
     ("T4", "у задачи нет Part-связи со стори"),
@@ -465,6 +467,9 @@ def main():
         ts = story_tasks.get(k, [])
         if not ts and (s.get("status") or "").strip().lower() == "разработка":   # Виктор 18.11.2026
             checks.append("S11"); acts.append("в «Разработке», а задач нет — завести задачи или вернуть стори в «Бэклог»")
+        in_sp = [x.get("name") for x in s.get("sprints") or [] if (x.get("state") or "").upper() in ("ACTIVE", "FUTURE")]
+        if in_sp:   # Виктор 02.12.2026: «проверка, что в спринте нет сторей»
+            checks.append("S13"); acts.append(f"стори в спринте Jira ({', '.join(in_sp)}) — убрать стори из спринта, в спринте только задачи")
         if (s.get("status") or "").strip().lower() not in CLOSED:
             by_role = lambda rs: [t for t in ts if role_of(t["summary"]) in rs]
             going = lambda rs: [t for t in by_role(rs) if (t.get("status") or "").strip().lower() not in NOT_STARTED]
@@ -755,12 +760,16 @@ def main():
                     "closed": len(lst) - len(open_t), "total": len(lst), "action": action})
                 n_p4 += 1
 
-    # ── П1–П14: подсказки к «Плану ручному» (Виктор 30.11.2026) — сетка плана против факта Jira ──
+    # ── П1–П21: подсказки к «Плану ручному» (Виктор 30.11 и 02.12.2026) — сетка плана против факта Jira ──
     has_wl = any("wl" in i for i in full["issues"])
+    bl_path = os.path.join(os.path.dirname(a.data), "baselines.json")
+    baselines = json.load(open(bl_path, encoding="utf-8")).get("baselines", []) if os.path.exists(bl_path) else []
+    sc_reg = json.load(open("scenarios.json", encoding="utf-8")) if os.path.exists("scenarios.json") else {}
     ph = plan_hints.run(gv=gv, data=data, iss=iss, by_key=by_key, parent_stories=parent_stories, sc=sc,
                         scen_of_labels=scenario_of, role_of=role_of, own=own, owner=owner, out_of_mvp=out_of_mvp,
                         closed=CLOSED, fallback=FALLBACK, today=today, cur=cur, done_reg=DONE_REG,
-                        sprint_label=sprint_label)
+                        sprint_label=sprint_label, baselines=baselines,
+                        manual_done=set(sc_reg.get("completedScenarios") or []))
     if not has_wl:
         print("ВНИМАНИЕ: в выгрузке Jira нет журнала работ (wl) — П1/П2/П10 по факту не посчитаны; "
               "перевыгрузить fetch_jira_dumps.js")
@@ -877,7 +886,9 @@ def main():
         "deadline_note": "правки в Jira и Confluence — до конца пятницы (МСК): срез дашборда снимается вечером пятницы",
         "max_task_h": MAX_TASK_H,
         "p4_total": n_p4,
-        "plan_checks": [{"code": c, "title": t, "what": w, "why": y, "fix": f} for c, t, w, y, f in plan_hints.PLAN_CHECKS],
+        "plan_checks": [{"code": c, "title": t, "what": w, "why": y, "fix": f, "sev": plan_hints.SEV[c]}
+                        for c, t, w, y, f in plan_hints.PLAN_CHECKS],
+        "plan_levels": [{"sev": k, "name": n, "text": t} for k, n, t in plan_hints.PLAN_LEVELS],
         "plan_load": ph["load"],
         "plan_total": ph["total"],
         "plan_has_worklogs": has_wl,
@@ -887,11 +898,24 @@ def main():
         "finance_from": fin_from,
         "finance_total": n_fin,
     }
+    # «Здоровье проекта» для РП (Виктор 02.12.2026) — метрики, за которые аналитики не отвечают, + история доли
+    # подтверждённых фактом клеток плана (health_history.json рядом с audit.json, точка на дату)
+    hl = plan_hints.health(ctx=ph["ctx"], gv=gv, data=data, full_issues=full["issues"], today=today, cur=cur,
+                           closed=CLOSED, role_of=role_of, sprint_label=sprint_label, owners=out["owners"])
+    hl["generated_at"] = today
+    hl["jira_collected_at"] = out["jira_collected_at"]
+    out["health"] = hl
+    hp = os.path.join(os.path.dirname(a.out), "health_history.json")
+    hist = json.load(open(hp, encoding="utf-8")) if os.path.exists(hp) else {"points": []}
+    pt = {"date": today, "sprint": cur, **{k: v.get("pct") for k, v in hl["confirm"].items()},
+          "plan": ph["total"], "crit": sum(1 for o in out["owners"] for x in o["plan"] if x["sev"] == "crit")}
+    hist["points"] = [x for x in hist["points"] if x["date"] != today] + [pt]
+    json.dump(hist, open(hp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"OK {a.out}: стори {len(stories)}, задач {len(tasks)}, эпиков {len(epics)}; "
           + "; ".join(f"{o['short']}: {len(o['issues'])} правок, P4 {len(o['p4'])}" for o in out["owners"])
           + f"; без метки {sum(len(o['unlabeled_stories']) for o in owners.values())}; P4 всего {n_p4}; "
-          + f"план П1–П14 {ph['total']}; "
+          + f"план П1–П21 {ph['total']}; "
           + f"Тимуру {len(timur)}; A1 (аналитика не по шаблону) {n_a1}; итоговые акты F1–F4 {n_fin} (закрытые с {fin_from}); "
           + f"вне MVP пропущено стори {excluded['stories']}, задач {excluded['tasks']} (реестр {out['registry']})")
 

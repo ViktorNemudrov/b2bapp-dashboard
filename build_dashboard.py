@@ -1210,6 +1210,9 @@ def calc_manual_plan(mp, items, resources, reg=None, cur_sprint=0):
     # ручной список completedScenarios, и PL1 горел зелёным при открытых задачах.
     completed_why = ("все стори сценария закрыты в Jira (Waiting for release / Завершена) — "
                      "аналитик закрывает стори, когда трек завершён")
+    # + ручной список completedScenarios в scenarios.json (Виктор 02.12.2026: RB2, RB3, RB5, PL1, PL5,
+    # PL12, PL14 выполнены, хотя стори не закрыты) — строка зелёная целиком.
+    manual_done = set((reg or {}).get("completedScenarios") or [])
 
     def stat(ts):
         done = sum(1 for t in ts if t["category"] == "done")
@@ -1256,8 +1259,9 @@ def calc_manual_plan(mp, items, resources, reg=None, cur_sprint=0):
             return bool(ts) and all(t["category"] == "done" or
                                     (t.get("status") or "").strip().lower() in QA_STATUSES for t in ts)
         ks = [x for x in stories if x.get("scenario") == r["code"]]
-        completed = bool(ks) and all((x.get("status") or "").strip().lower() in ("waiting for release", "завершена")
-                                     for x in ks)
+        completed_jira = bool(ks) and all((x.get("status") or "").strip().lower() in ("waiting for release", "завершена")
+                                          for x in ks)
+        completed = completed_jira or r["code"] in manual_done
         state = {}
         for sid in ("AN", "DS", "BE", "BE1", "BE2", "FE", "QA"):
             j = jira.get(sid)
@@ -1292,6 +1296,7 @@ def calc_manual_plan(mp, items, resources, reg=None, cur_sprint=0):
                      "stories": len(ks), "storiesClosed": sum(1 for x in ks if (x.get("status") or "").strip().lower()
                                                                 in ("waiting for release", "завершена")),
                      "jira": jira, "state": state, "completed": completed,
+                     "completedBy": ("jira" if completed_jira else "manual") if completed else None,
                      "firstSprint": first, "lastSprint": last, "phase": phase})
     return {"source": mp.get("source"), "sprints": mp.get("sprints"), "rows": rows,
             "completedWhy": completed_why}
