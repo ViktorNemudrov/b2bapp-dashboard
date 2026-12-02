@@ -2,8 +2,15 @@
 <title>Здоровье проекта — B2BAPP</title><link rel="stylesheet" href="../shared.css">
 <style>
 .hl-lead{color:var(--mute);font-size:13px;margin:0 0 12px;line-height:1.45}
-.hl-sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px}
-.hl-sec h2{margin:0 0 4px;font-size:17px}
+details.hl-sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px;margin:0 0 14px;scroll-margin-top:70px}
+details.hl-sec>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0}
+details.hl-sec>summary::-webkit-details-marker{display:none}
+details.hl-sec>summary::before{content:'▸';color:var(--mute);font-size:12px;transition:transform .15s}
+details.hl-sec[open]>summary::before{transform:rotate(90deg)}
+details.hl-sec>summary h2{margin:0;font-size:16px}
+details.hl-sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details.hl-sec>.hl-body{padding:0 0 14px}
+.hl-n{display:inline-block;min-width:20px;padding:1px 7px;border-radius:9px;background:var(--line);color:var(--text);font-size:11.5px;font-weight:700;text-align:center}
 .hl-sub{color:var(--mute);font-size:12px;margin:0 0 10px;line-height:1.45}
 .hl-kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
 .hl-kpi{border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:170px}
@@ -12,10 +19,13 @@
 .hl-ok{color:var(--ok)}.hl-warn{color:var(--warn)}.hl-bad{color:var(--err)}
 .hl-flag{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
 .hl-okf{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
-.hl-sec .tbl td{vertical-align:top}
+.hl-body .tbl td{vertical-align:top}
 .hl-nav{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin:0 0 12px}
 .hl-nav a{color:var(--mute)}
-.hl-sec{scroll-margin-top:70px}
+.hl-sw{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
+.hl-sw button{font:inherit;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+.hl-sw button.on{background:var(--yel);border-color:var(--yel);color:#fff;font-weight:700}
+.hl-h3{font-size:13.5px;margin:14px 0 6px;padding-top:10px;border-top:1px dashed var(--line)}
 .pl-sev{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:700;white-space:nowrap}
 .pl-sev.crit{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
 .pl-sev.high{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
@@ -32,13 +42,30 @@
 </header>
 <div class="content" id="root"><div class="empty">Загрузка...</div></div>
 <script>
-// Страница РП (Виктор 02.12.2026): метрики процесса, за которые аналитики не отвечают (списания, оценки, ведение плана),
-// и копии проверок «Плана ручного», которые РП смотрит у себя. Рисует audit.json → health и health_history.json; сама не считает.
+// Страница РП (Виктор 02.12.2026): метрики процесса, за которые аналитики не отвечают (списания, оценки, ведение плана,
+// выполнение спринтов), и копии проверок «Плана ручного», которые РП смотрит у себя. Рисует audit.json → health,
+// plan_load и health_history.json; сама не считает. Разделы сворачиваются (состояние — в браузере), в заголовке — сколько внутри.
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const jk=k=>k?`<a href="https://btask.beeline.ru/browse/${encodeURIComponent(k)}" target="_blank" rel="noopener">${esc(k)}</a>`:'';
 const SEV_NM={crit:'Критично',high:'Важно',low:'Желательно'};
 const pctCls=p=>p==null?'':p>=85?'hl-ok':p>=60?'hl-warn':'hl-bad';
-const tbl=(head,rows)=>rows.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="hl-sub">Нет.</p>';
+const tbl=(head,rows)=>rows.length?`<div class="tbl-x" style="overflow-x:auto"><table class="tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="hl-sub">Нет.</p>';
+let COLL={}; try{ COLL=JSON.parse(localStorage.getItem('hl-collapsed')||'{}'); }catch(_){}
+const sec=(id,title,n,body)=>`<details class="hl-sec" id="${id}"${COLL[id]?'':' open'}><summary><h2>${title}</h2>${n!=null?`<span class="hl-n">${n}</span>`:''}</summary><div class="hl-body">${body}</div></details>`;
+const devCls=v=>v==null?'':Math.abs(v)<=20?'hl-ok':Math.abs(v)<=50?'hl-warn':'hl-bad';
+const sg=v=>v==null?'—':(v>0?'+':'')+v+'%';
+function sprintDetail(h,n){
+  const s=(h.sprintStats||[]).find(x=>x.n===n); if(!s) return '';
+  const L=s.lists||{}, lst=(k,t)=>(L[k]||[]).length?`<details><summary class="hl-sub" style="cursor:pointer">${t} (${L[k].length})</summary>${tbl(['Задача','Статус','Исполнитель'],L[k].map(x=>`<tr><td>${jk(x.key)} <span class="hl-sub">${esc(x.summary)}</span></td><td>${statusBadge(x.status)}</td><td>${esc(x.who)}</td></tr>`))}</details>`:'';
+  return `<div class="hl-h3">Спринт ${n} (${fmtDate(s.start)}–${fmtDate(s.end)}): часы по ролям</div>
+    <p class="hl-sub">«План» — остаток оценки задач спринта на его старт (оценка минус списанное до старта; у [BE]/[FE] 70% — разработчику, 30% — QA). «Списано» — всё, что люди роли списали в даты спринта; «по задачам спринта» — только на задачи этого спринта. «Ёмкость» — рабочие дни × 8 ч без праздников и отпусков.</p>
+    ${tbl(['Роль','План, ч','Списано, ч','из них по задачам спринта','Ёмкость, ч','Списано / план','План / ёмкость'],(s.roles||[]).map(r=>{const fp=r.planH?Math.round(100*r.loggedSprintH/r.planH):null, pc=r.capH?Math.round(100*r.planH/r.capH):null;
+      return `<tr><td>${esc(r.name)}</td><td>${r.planH}</td><td>${r.loggedH}</td><td>${r.loggedSprintH}</td><td>${r.capH??'—'}</td><td class="${fp==null?'':fp>=80?'hl-ok':fp>=50?'hl-warn':'hl-bad'}">${fp==null?'—':fp+'%'}</td><td class="${pc==null?'':pc>130?'hl-bad':pc>100?'hl-warn':'hl-ok'}">${pc==null?'—':pc+'%'}</td></tr>`;}))}
+    ${lst('moved','Перенесены в следующий спринт')}${lst('closedLater','Закрыты после спринта без переноса')}${lst('backlog','Сняты в бэклог')}${lst('cancelled','Отменены / в вакантных')}${lst('done','Сделаны')}`;
+}
+function accTable(rows){
+  return tbl(['Роль','Задач','Оценено, ч','Списано, ч','Отклонение по сумме','Больше оценки (>+20%)','Меньше (<−20%)','В пределах ±20%','Среднее «больше»','Среднее «меньше»'],(rows||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.tasks}</td><td>${r.estH}</td><td>${r.spentH}</td><td class="${devCls(r.devPct)}"><b>${sg(r.devPct)}</b></td><td>${r.over}</td><td>${r.under}</td><td>${r.within}</td><td>${sg(r.avgOverPct)}</td><td>${sg(r.avgUnderPct)}</td></tr>`));
+}
 AUTH_READY.then(()=>Promise.all([
   fetch('../data/audit.json?t='+Date.now()).then(r=>r.json()),
   fetch('../data/health_history.json?t='+Date.now()).then(r=>r.ok?r.json():{points:[]}).catch(()=>({points:[]}))
@@ -46,45 +73,61 @@ AUTH_READY.then(()=>Promise.all([
   const h=a.health; document.getElementById('upd').textContent=fmtDate(a.generated_at);
   if(!h){ document.getElementById('root').innerHTML='<div class="empty">Нет данных — пересобрать аудит (build_audit.py).</div>'; return; }
   const cf=h.confirm||{}, kp=(lbl,x)=>x?`<div class="hl-kpi"><div class="l">${lbl} · Спринт ${x.sprint}</div><div class="v ${pctCls(x.pct)}">${x.pct==null?'—':x.pct+'%'}</div><div class="hl-sub" style="margin:0">${x.confirmed} из ${x.cells} клеток</div></div>`:'';
-  const pts=(hh.points||[]).slice(-12);
-  const hz=h.horizon||{}, pf=h.planFreshness, lg=h.logging, eb=h.estimateBias||{};
+  const pts=(hh.points||[]).slice(-12), hz=h.horizon||{}, pf=h.planFreshness, lg=h.logging, ss=h.sprintStats||[], acc=h.estimateAcc||{};
   const S=[];
-  S.push(`<div class="hl-sec" id="hl-conf"><h2>Достоверность «Плана ручного»</h2>
-    <p class="hl-sub">Доля клеток плана (сценарий × роль × спринт), которые подтверждены фактом: в этом спринте есть списания роли по сценарию, задачи роли лежат в этом спринте Jira или задачи в тестировании (для QA). Завершённые сценарии не считаем. Чем ближе к 100%, тем точнее план показывает реальность.</p>
+  S.push(sec('hl-conf','Достоверность «Плана ручного»',cf.cur?cf.cur.pct+'%':null,`<p class="hl-sub">Доля клеток плана (сценарий × роль × спринт), которые подтверждены фактом: в этом спринте есть списания роли по сценарию, задачи роли лежат в этом спринте Jira или задачи в тестировании (для QA). Завершённые сценарии не считаем. Чем ближе к 100%, тем точнее план показывает реальность.</p>
     <div class="hl-kpis">${kp('Прошлый спринт',cf.last)}${kp('Текущий спринт',cf.cur)}${kp('Следующий спринт',cf.next)}
       <div class="hl-kpi"><div class="l">Подсказок к плану</div><div class="v">${a.plan_total||0}</div><div class="hl-sub" style="margin:0">критичных ${(h.planCounts||[]).filter(x=>x.sev==='crit').reduce((s,x)=>s+x.n,0)}</div></div></div>
     ${pts.length>1?tbl(['Дата','Спринт','Прошлый','Текущий','Следующий','Подсказок','Критичных'],pts.map(p=>`<tr><td>${fmtDate(p.date)}</td><td>${p.sprint}</td><td class="${pctCls(p.last)}">${p.last??'—'}%</td><td class="${pctCls(p.cur)}">${p.cur??'—'}%</td><td class="${pctCls(p.next)}">${p.next??'—'}%</td><td>${p.plan}</td><td>${p.crit}</td></tr>`)):'<p class="hl-sub">Динамика появится со следующих прогонов аудита (точка на каждый прогон).</p>'}
-    ${['cur','next'].map(k=>cf[k]&&cf[k].unconfirmed&&cf[k].unconfirmed.length?`<details><summary class="hl-sub" style="cursor:pointer">Не подтверждены в спринте ${cf[k].sprint} (${cf[k].cells-cf[k].confirmed})</summary><p style="font-size:12.5px;line-height:1.7">${cf[k].unconfirmed.map(esc).join(' · ')}</p></details>`:'').join('')}</div>`);
-  S.push(`<div class="hl-sec" id="hl-hor"><h2>Горизонт плана ${hz.flag?'<span class="hl-flag">короткий</span>':'<span class="hl-okf">норма</span>'}</h2>
-    <p class="hl-sub">Последний спринт в плане — ${hz.lastSprint} (${fmtDate((hz.lastSprintDates||[])[0])}–${fmtDate((hz.lastSprintDates||[])[1])}), текущий — ${hz.current}: впереди ${hz.ahead} спр. при ${hz.openScenarios} незавершённых сценариях. Норма — не меньше 3 спринтов вперёд, иначе всё, что дальше, выпадает из картины.</p>
-    ${pf?`<p class="hl-sub">«План ручной» v${esc(pf.version)} — последняя правка ${fmtDate(pf.when)} (${pf.days} дн. назад); с тех пор в Jira закрыто задач: ${pf.closedSince}. ${pf.flag?'<span class="hl-flag">план не обновляется</span>':'<span class="hl-okf">обновляется</span>'}</p>`:''}</div>`);
+    ${['cur','next'].map(k=>cf[k]&&cf[k].unconfirmed&&cf[k].unconfirmed.length?`<details><summary class="hl-sub" style="cursor:pointer">Не подтверждены в спринте ${cf[k].sprint} (${cf[k].cells-cf[k].confirmed})</summary><p style="font-size:12.5px;line-height:1.7">${cf[k].unconfirmed.map(esc).join(' · ')}</p></details>`:'').join('')}`));
+  // Спринты: план и факт
+  S.push(sec('hl-spr','Спринты: план и факт',ss.length,`<p class="hl-sub">Все задачи, которые хоть раз лежали в спринте Jira. «Сделано» — закрыты до конца спринта; «перенесено» — ушли в следующий спринт; «закрыто после» — закрыты позже без переноса в Jira; «снято в бэклог» — не закрыты и ни в какой спринт не перенесены; «отменено» — «Отклонена» или отправлены в вакантные; «добавлено после старта» — заведены уже во время спринта. Выберите спринт ниже — часы по ролям и списки задач.</p>
+    ${tbl(['Спринт','Даты','Задач','Сделано','Перенесено','Закрыто после','Снято в бэклог','Отменено','В работе','Добавлено после старта','Выполнено'],ss.map(s=>{const c=s.counts,p=s.total?Math.round(100*c.done/s.total):null;
+      return `<tr><td>Спринт ${s.n}${s.state==='active'?' <span class="hl-sub">(идёт)</span>':''}</td><td style="white-space:nowrap">${fmtDate(s.start)}–${fmtDate(s.end)}</td><td>${s.total}</td><td class="hl-ok">${c.done}</td><td class="${c.moved?'hl-warn':''}">${c.moved}</td><td>${c.closedLater}</td><td>${c.backlog}</td><td>${c.cancelled}</td><td>${c.open}</td><td>${s.added}</td><td class="${s.state==='active'?'':pctCls(p)}">${p==null?'—':p+'%'}</td></tr>`;}))}
+    <div class="hl-sw" id="sprSw" style="margin-top:12px">${ss.map(s=>`<button type="button" data-n="${s.n}">Спринт ${s.n}</button>`).join('')}</div><div id="sprDet"></div>`));
+  // Точность оценок
+  const accN=Object.keys(acc.bySprint||{});
+  S.push(sec('hl-acc','Точность оценок',null,`<p class="hl-sub">Закрытые задачи (спринт — по дате закрытия): отклонение = (списано − оценка) / оценка. «+» — работа заняла больше оценки, «−» — меньше. По сумме ±20% — норма. У [BE]/[FE] в оценку входит 30% тестирования, поэтому списания тестировщика на эти задачи тоже учтены.</p>
+    <div class="hl-sw" id="accSw"><button type="button" data-n="all" class="on">Все спринты</button>${accN.map(n=>`<button type="button" data-n="${n}">Спринт ${n}</button>`).join('')}</div><div id="accDet">${accTable(acc.all)}</div>`));
+  // Загрузка по плану (П12)
+  const L=a.plan_load||[];
+  if(L.length){
+    const people=[...new Set(L.map(x=>x.person))], sps=[...new Set(L.map(x=>x.sprint))].sort((x,y)=>x-y), get=(p,n)=>L.find(x=>x.person===p&&x.sprint===n);
+    const over=L.filter(x=>x.pct!=null&&x.pct>100).length;
+    S.push(sec('hl-load','Загрузка людей по «Плану ручному»',over,`<p class="hl-sub">Остаток задач этапа делится поровну на будущие спринты, где этап стоит в плане; ёмкость — рабочие дни × 8 ч без праздников и отпусков. Красное — перегруз (это же проверка П12 у аналитиков). Наведите на ячейку — разбивка по сценариям. В заголовке раздела — число перегруженных ячеек.</p>
+      ${tbl(['Человек',...sps.map(n=>'Спринт '+n)],people.map(p=>`<tr><td>${esc(p)}</td>${sps.map(n=>{const x=get(p,n); if(!x) return '<td class="hl-sub">—</td>';
+        return `<td title="${esc(x.by.map(b=>b.scenario+' '+b.h+' ч').join(', '))}${x.vacDays?` · отпуск ${x.vacDays} дн.`:''}"><span class="${x.pct==null||x.pct>100?'hl-bad':x.pct>85?'hl-warn':'hl-ok'}">${x.h} / ${x.cap} ч</span><div class="hl-sub" style="margin:0">${x.pct!=null?x.pct+'%':'нет ёмкости'}</div></td>`;}).join('')}</tr>`))}`));
+  }
+  S.push(sec('hl-hor','Горизонт плана',hz.flag?'!':null,`<p class="hl-sub">${hz.flag?'<span class="hl-flag">короткий</span> ':'<span class="hl-okf">норма</span> '}Последний спринт в плане — ${hz.lastSprint} (${fmtDate((hz.lastSprintDates||[])[0])}–${fmtDate((hz.lastSprintDates||[])[1])}), текущий — ${hz.current}: впереди ${hz.ahead} спр. при ${hz.openScenarios} незавершённых сценариях. Норма — не меньше 3 спринтов вперёд, иначе всё, что дальше, выпадает из картины.</p>
+    ${pf?`<p class="hl-sub">«План ручной» v${esc(pf.version)} — последняя правка ${fmtDate(pf.when)} (${pf.days} дн. назад); с тех пор в Jira закрыто задач: ${pf.closedSince}. ${pf.flag?'<span class="hl-flag">план не обновляется</span>':'<span class="hl-okf">обновляется</span>'}</p>`:''}`));
   const cnt=h.planCounts||[];
-  S.push(`<div class="hl-sec" id="hl-plan"><h2>Проверки плана: сводка и то, что смотрю сам</h2>
-    <p class="hl-sub">Сколько подсказок по каждой проверке (подробности — на странице <a href="audit.html#plan">«Аудит задач» → «План ручной»</a>). Ниже — проверки, которые видят и аналитики, и РП: реестр против факта (П6), правка прошлого (П7), работа чужой роли (П19), аналитика не у владельца (П20).</p>
+  S.push(sec('hl-plan','Проверки плана: сводка и то, что смотрю сам',(h.planForPm||[]).length,`<p class="hl-sub">Сколько подсказок по каждой проверке (подробности — у аналитиков на странице <a href="audit.html">«Аудит задач»</a>, описание проверок — во вкладке «Глоссарий»). Ниже — проверки, которые видят и аналитики, и РП: реестр против факта (П6), правка прошлого (П7), работа чужой роли (П19), аналитика не у владельца (П20).</p>
     <p style="font-size:12.5px;line-height:1.9">${cnt.map(x=>`<span class="pl-sev ${x.sev}" title="${SEV_NM[x.sev]}">${esc(x.check)}: ${x.n}</span>`).join(' ')}</p>
-    ${tbl(['Важность','Проверка','Ответственный','Сценарий','Что не так'],(h.planForPm||[]).map(x=>`<tr><td><span class="pl-sev ${x.sev}">${SEV_NM[x.sev]}</span></td><td>${esc(x.check)}</td><td>${esc(x.owner)}</td><td><b>${esc(x.scenario)}</b></td><td>${esc(x.action)}${(x.evidence||[]).length?`<div class="hl-sub" style="margin:4px 0 0">${x.evidence.slice(0,6).map(e=>`${jk(e.key)} ${esc(e.who||'')}${e.h?' '+e.h+' ч':''}`).join(' · ')}</div>`:''}</td></tr>`))}</div>`);
-  if(lg) S.push(`<div class="hl-sec" id="hl-log"><h2>Списания времени — Спринт ${lg.sprint}</h2>
-    <p class="hl-sub">Проверки плана сравнивают клетки со списаниями; если часы не ставят, план выглядит «пустым» там, где работа была. Закрыто задач с оценкой больше часа: ${lg.closed}, из них без единого списания — <b class="${lg.pct>20?'hl-bad':'hl-ok'}">${lg.closedNoSpent} (${lg.pct??0}%)</b>. Норма — до 20%.</p>
-    ${tbl(['Человек','Роль','Списано','Ёмкость','%'],(lg.people||[]).map(p=>`<tr><td>${esc(p.person)}</td><td>${esc(p.role)}</td><td>${p.logged} ч</td><td>${p.cap} ч</td><td class="${p.pct==null?'':p.pct<50?'hl-bad':p.pct<80?'hl-warn':'hl-ok'}">${p.pct??'—'}%</td></tr>`))}
-    ${lg.list&&lg.list.length?`<details><summary class="hl-sub" style="cursor:pointer">Закрыты без списаний (${lg.list.length})</summary>${tbl(['Задача','Исполнитель','Оценка'],lg.list.map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,80))}</span></td><td>${esc(t.who)}</td><td>${t.est} ч</td></tr>`))}</details>`:''}</div>`);
-  const an=h.worklogAnomalies||[];
-  S.push(`<div class="hl-sec" id="hl-anom"><h2>Часы не там — ${h.worklogAnomaliesTotal||0}</h2>
-    <p class="hl-sub">Списание после закрытия задачи, в спринте, которого нет у задачи, в день отпуска или больше 12 ч за день. Такие часы дают ложные подсказки «работа без этапа» / «этап без работы», а часы в отпуске значат, что неверен график отпусков (тогда неверна и ёмкость). Показаны последние 150.</p>
-    ${tbl(['Дата','Кто','Задача','Часы','Что не так'],an.map(x=>`<tr><td style="white-space:nowrap">${fmtDate(x.date)}</td><td>${esc(x.who)}</td><td>${jk(x.key)} <span class="hl-sub">${esc((x.summary||'').slice(0,60))}</span></td><td>${x.h}</td><td>${esc(x.why)}</td></tr>`))}</div>`);
-  S.push(`<div class="hl-sec" id="hl-zero"><h2>Остаток ≤ 0 у открытых задач — ${(h.zeroRemaining||[]).length}</h2>
-    <p class="hl-sub">Списано не меньше оценки, а задача не закрыта и не в тестировании. Гант считает такую задачу почти готовой, поэтому прогноз по исполнителю оптимистичен. Нужна переоценка остатка.</p>
-    ${tbl(['Задача','Исполнитель','Статус','Оценка','Списано'],(h.zeroRemaining||[]).map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,70))}</span></td><td>${esc(t.who)}</td><td>${statusBadge(t.status)}</td><td>${t.est} ч</td><td class="hl-bad">${t.spent} ч</td></tr>`))}</div>`);
-  S.push(`<div class="hl-sec" id="hl-stale"><h2>Задачи «в работе» без списаний 5+ рабочих дней — ${(h.stale||[]).length}</h2>
-    <p class="hl-sub">Задача стоит, а гант считает, что остаток отработают с сегодняшнего дня. Ранний сигнал сдвига этапа.</p>
-    ${tbl(['Задача','Исполнитель','Статус','Последнее списание','Раб. дней'],(h.stale||[]).map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,70))}</span></td><td>${esc(t.who)}</td><td>${statusBadge(t.status)}</td><td>${fmtDate(t.last)}</td><td>${t.days}</td></tr>`))}</div>`);
-  S.push(`<div class="hl-sec" id="hl-goals"><h2>Цели спринта против плана</h2>
-    <p class="hl-sub">Коды сценариев в целях спринта (страница «Реализация») против сценариев, у которых в этом спринте есть клетки в плане.</p>
-    ${(h.goalsVsPlan||[]).length?(h.goalsVsPlan||[]).map(g=>`<p style="font-size:12.5px;line-height:1.6"><b>Спринт ${g.sprint}.</b> В целях, но нет в плане: ${g.goalsNotInPlan.length?g.goalsNotInPlan.map(esc).join(', '):'—'}. В плане, но нет в целях: ${g.planNotInGoals.length?g.planNotInGoals.map(esc).join(', '):'—'}.</p>`).join(''):'<p class="hl-sub">В целях спринта нет кодов сценариев — сравнивать не с чем.</p>'}</div>`);
-  S.push(`<div class="hl-sec" id="hl-bias"><h2>Точность оценок по ролям</h2>
-    <p class="hl-sub">Закрытые задачи за последние 6 спринтов (${fmtDate(eb.from)}–${fmtDate(eb.to)}): списано / оценено. Больше 1,25 — оценки систематически занижены (этапы в плане короче реальных), меньше 0,75 — завышены. Считаем при 10+ задачах.</p>
-    ${tbl(['Роль','Задач','Оценено','Списано','Списано / оценено'],(eb.rows||[]).map(r=>`<tr><td>${esc(r.role)}</td><td>${r.tasks}</td><td>${r.estH} ч</td><td>${r.spentH} ч</td><td class="${r.flag?'hl-bad':''}">${r.ratio??'—'}${r.flag?' ⚠':''}</td></tr>`))}</div>`);
-  document.getElementById('root').innerHTML=`<p class="hl-lead">Метрики для РП: насколько «План ручной» отражает реальность, дисциплина списаний и оценок, процесс ведения плана. Аналитикам их правки — на странице <a href="audit.html">«Аудит задач»</a>. Данные Jira на ${fmtDate(h.jira_collected_at||a.generated_at)}, текущий — Спринт ${a.current_sprint}.</p>
-    <nav class="hl-nav"><a href="#hl-conf">Достоверность плана</a><a href="#hl-hor">Горизонт</a><a href="#hl-plan">Проверки плана</a><a href="#hl-log">Списания</a><a href="#hl-anom">Часы не там</a><a href="#hl-zero">Остаток ≤ 0</a><a href="#hl-stale">Без движения</a><a href="#hl-goals">Цели спринта</a><a href="#hl-bias">Точность оценок</a></nav>${S.join('')}`;
+    ${tbl(['Важность','Проверка','Ответственный','Сценарий','Что не так'],(h.planForPm||[]).map(x=>`<tr><td><span class="pl-sev ${x.sev}">${SEV_NM[x.sev]}</span></td><td>${esc(x.check)}</td><td>${esc(x.owner)}</td><td><b>${esc(x.scenario)}</b></td><td>${esc(x.action)}${(x.evidence||[]).length?`<div class="hl-sub" style="margin:4px 0 0">${x.evidence.slice(0,6).map(e=>`${jk(e.key)} ${esc(e.who||'')}${e.h?' '+e.h+' ч':''}`).join(' · ')}</div>`:''}</td></tr>`))}`));
+  if(lg) S.push(sec('hl-log',`Списания времени — Спринт ${lg.sprint}`,lg.closedNoSpent,`<p class="hl-sub">Проверки плана сравнивают клетки со списаниями; если часы не ставят, план выглядит «пустым» там, где работа была. Закрыто задач с оценкой больше часа: ${lg.closed}, из них без единого списания — <b class="${lg.pct>20?'hl-bad':'hl-ok'}">${lg.closedNoSpent} (${lg.pct??0}%)</b>. Норма — до 20%.</p>
+    ${tbl(['Человек','Роль','Списано, ч','Ёмкость, ч','%'],(lg.people||[]).map(p=>`<tr><td>${esc(p.person)}</td><td>${esc(p.role)}</td><td>${p.logged}</td><td>${p.cap}</td><td class="${p.pct==null?'':p.pct<50?'hl-bad':p.pct<80?'hl-warn':'hl-ok'}">${p.pct??'—'}%</td></tr>`))}
+    ${lg.list&&lg.list.length?`<details><summary class="hl-sub" style="cursor:pointer">Закрыты без списаний (${lg.list.length})</summary>${tbl(['Задача','Исполнитель','Оценка, ч'],lg.list.map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,80))}</span></td><td>${esc(t.who)}</td><td>${t.est}</td></tr>`))}</details>`:''}`));
+  S.push(sec('hl-anom','Часы не там',h.worklogAnomaliesTotal||0,`<p class="hl-sub">Списание после закрытия задачи, в спринте, которого нет у задачи, в день отпуска или больше 12 ч за день. Такие часы дают ложные подсказки «работа без этапа» / «этап без работы», а часы в отпуске значат, что неверен график отпусков (тогда неверна и ёмкость). Показаны последние 150.</p>
+    ${tbl(['Дата','Кто','Задача','Часы','Что не так'],(h.worklogAnomalies||[]).map(x=>`<tr><td style="white-space:nowrap">${fmtDate(x.date)}</td><td>${esc(x.who)}</td><td>${jk(x.key)} <span class="hl-sub">${esc((x.summary||'').slice(0,60))}</span></td><td>${x.h}</td><td>${esc(x.why)}</td></tr>`))}`));
+  S.push(sec('hl-zero','Остаток ≤ 0 у открытых задач',(h.zeroRemaining||[]).length,`<p class="hl-sub">Списано не меньше оценки, а задача не закрыта и не в тестировании. Гант считает такую задачу почти готовой, поэтому прогноз по исполнителю оптимистичен. Нужна переоценка остатка.</p>
+    ${tbl(['Задача','Исполнитель','Статус','Оценка, ч','Списано, ч'],(h.zeroRemaining||[]).map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,70))}</span></td><td>${esc(t.who)}</td><td>${statusBadge(t.status)}</td><td>${t.est}</td><td class="hl-bad">${t.spent}</td></tr>`))}`));
+  S.push(sec('hl-stale','Задачи «в работе» без списаний 5+ рабочих дней',(h.stale||[]).length,`<p class="hl-sub">Задача стоит, а гант считает, что остаток отработают с сегодняшнего дня. Ранний сигнал сдвига этапа.</p>
+    ${tbl(['Задача','Исполнитель','Статус','Последнее списание','Раб. дней'],(h.stale||[]).map(t=>`<tr><td>${jk(t.key)} <span class="hl-sub">${esc(t.summary.slice(0,70))}</span></td><td>${esc(t.who)}</td><td>${statusBadge(t.status)}</td><td>${fmtDate(t.last)}</td><td>${t.days}</td></tr>`))}`));
+  const gvp=h.goalsVsPlan||[];
+  S.push(sec('hl-goals','Цели спринта против плана',gvp.reduce((s,g)=>s+g.goalsNotInPlan.length+g.planNotInGoals.length,0),`<p class="hl-sub">Коды сценариев в целях спринта (страница «Реализация») против сценариев, у которых в этом спринте есть клетки в плане.</p>
+    ${gvp.length?gvp.map(g=>`<p style="font-size:12.5px;line-height:1.6"><b>Спринт ${g.sprint}.</b> В целях, но нет в плане: ${g.goalsNotInPlan.length?g.goalsNotInPlan.map(esc).join(', '):'—'}. В плане, но нет в целях: ${g.planNotInGoals.length?g.planNotInGoals.map(esc).join(', '):'—'}.</p>`).join(''):'<p class="hl-sub">В целях спринта нет кодов сценариев — сравнивать не с чем.</p>'}`));
+  document.getElementById('root').innerHTML=`<p class="hl-lead">Метрики для РП: насколько «План ручной» отражает реальность, как выполняются спринты, точность оценок и дисциплина списаний. Аналитикам их правки — на странице <a href="audit.html">«Аудит задач»</a>. Данные Jira на ${fmtDate(h.jira_collected_at||a.generated_at)}, текущий — Спринт ${a.current_sprint}. Разделы сворачиваются щелчком по заголовку, цифра — сколько внутри.</p>
+    <nav class="hl-nav"><a href="#hl-conf">Достоверность плана</a><a href="#hl-spr">Спринты</a><a href="#hl-acc">Точность оценок</a><a href="#hl-load">Загрузка</a><a href="#hl-hor">Горизонт</a><a href="#hl-plan">Проверки плана</a><a href="#hl-log">Списания</a><a href="#hl-anom">Часы не там</a><a href="#hl-zero">Остаток ≤ 0</a><a href="#hl-stale">Без движения</a><a href="#hl-goals">Цели спринта</a></nav>${S.join('')}`;
+  // переключатели спринтов
+  const sprSw=document.getElementById('sprSw'), showSpr=n=>{ sprSw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.n===n)); document.getElementById('sprDet').innerHTML=sprintDetail(h,n); };
+  sprSw.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) showSpr(+b.dataset.n); });
+  const lastClosed=(ss.filter(s=>s.state==='closed').pop()||ss[ss.length-1]||{}).n; if(lastClosed!=null) showSpr(lastClosed);
+  const accSw=document.getElementById('accSw');
+  accSw.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; accSw.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    document.getElementById('accDet').innerHTML=accTable(b.dataset.n==='all'?acc.all:(acc.bySprint||{})[b.dataset.n]); });
+  // свёрнутые разделы — запоминаем; переход по ссылке оглавления раскрывает раздел
+  document.querySelectorAll('details.hl-sec').forEach(d=>d.addEventListener('toggle',()=>{ COLL[d.id]=!d.open; try{ localStorage.setItem('hl-collapsed',JSON.stringify(COLL)); }catch(_){} }));
+  document.querySelector('.hl-nav').addEventListener('click',e=>{ const a_=e.target.closest('a'); if(!a_) return; const d=document.querySelector(a_.getAttribute('href')); if(d&&d.tagName==='DETAILS') d.open=true; });
 })).catch(e=>{ document.getElementById('root').innerHTML='<div class="empty">Не удалось загрузить данные: '+esc(e.message)+'</div>'; });
 </script></div></div>
 </body></html>

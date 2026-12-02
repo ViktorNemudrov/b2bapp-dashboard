@@ -859,6 +859,97 @@ def health(*, ctx, gv, data, full_issues, today, cur, closed, role_of, sprint_la
                          "flag": n >= 10 and ratio is not None and (ratio > 1.25 or ratio < 0.75)})
     out["estimateBias"] = {"from": a0, "to": a1, "rows": bias}
 
+    # Спринты: план и факт (Виктор 02.12.2026) — сколько задач было в спринте, сколько сделали, перенесли, сняли,
+    # отменили; часы по ролям: остаток оценки задач спринта на его старт против фактически списанного и ёмкости.
+    ROLE_NM = {"BA": "Аналитика", "ARC": "Архитектура", "DS": "Дизайн", "BE": "Бэк", "FE": "Фронт", "QA": "QA",
+               "DVO": "DevOps", "ORG": "РП"}
+    all_tasks = [t for t in full_issues if t["type"] in ("3", "20600")]
+    cancelled = lambda t: "акантн" in (t.get("summary") or "") or "отклон" in st_low(t)
+    sprint_stats = []
+    for n in sorted(sp_by):
+        s = sp_by[n]
+        if n < 1 or s["start"] > today:
+            continue
+        end_incl = s["end"]
+        inS = [t for t in all_tasks if n in {sp_num(x) for x in t.get("sprints") or []}]
+        cnt = {"done": 0, "moved": 0, "backlog": 0, "cancelled": 0, "open": 0, "closedLater": 0}
+        lists = {k: [] for k in cnt}
+        added = 0
+        for t in inS:
+            later = any((sp_num(x) or -1) > n for x in t.get("sprints") or [])
+            res = t.get("resolved") or ""
+            if cancelled(t):
+                k = "cancelled"
+            elif is_closed(t) and res and res <= end_incl:
+                k = "done"
+            elif later:
+                k = "moved"
+            elif n == cur and not is_closed(t):
+                k = "open"
+            elif is_closed(t):
+                k = "closedLater"
+            else:
+                k = "backlog"
+            cnt[k] += 1
+            lists[k].append({"key": t["key"], "summary": (t.get("summary") or "")[:90], "status": t["status"], "who": t.get("assignee") or ""})
+            if (t.get("created") or "") > s["start"]:
+                added += 1
+        roles = {}
+        for t in inS:
+            if cancelled(t):
+                continue
+            r = role_of(t["summary"]) or "—"
+            before = sum(h for d, w, h in t.get("wl") or [] if d < s["start"]) * 3600
+            rem = max((t.get("est") or 0) - before, 0) / 3600
+            if r in ("BE", "FE"):
+                roles.setdefault(r, {"planH": 0})["planH"] += rem * 0.7
+                roles.setdefault("QA", {"planH": 0})["planH"] += rem * 0.3
+            else:
+                roles.setdefault(r, {"planH": 0})["planH"] += rem
+        in_keys = {t["key"] for t in inS}
+        for t in all_tasks:
+            for d, who, h in t.get("wl") or []:
+                if s["start"] <= d < s["end"]:
+                    r = team_role.get(who) or "другие"
+                    x = roles.setdefault(r, {"planH": 0})
+                    x["loggedH"] = x.get("loggedH", 0) + h
+                    if t["key"] in in_keys:
+                        x["loggedSprintH"] = x.get("loggedSprintH", 0) + h
+        cap_by = {}
+        for p, r in team_role.items():
+            cap_by[r] = cap_by.get(r, 0) + capacity(p, n)[0]
+        role_rows = [{"role": r, "name": ROLE_NM.get(r, r), "planH": round(x.get("planH", 0)), "loggedH": round(x.get("loggedH", 0)),
+                      "loggedSprintH": round(x.get("loggedSprintH", 0)), "capH": cap_by.get(r)}
+                     for r, x in sorted(roles.items(), key=lambda kv: list(ROLE_NM).index(kv[0]) if kv[0] in ROLE_NM else 99)]
+        sprint_stats.append({"n": n, "start": s["start"], "end": s["end"], "state": "active" if n == cur else "closed",
+                             "total": len(inS), "added": added, "counts": cnt, "lists": lists, "roles": role_rows})
+    out["sprintStats"] = sprint_stats
+
+    # Точность оценок в % (Виктор 02.12.2026): закрытые задачи, спринт — по дате закрытия; отклонение = (списано − оценка) / оценка.
+    def acc_rows(ts):
+        by = {}
+        for t in ts:
+            by.setdefault(role_of(t["summary"]) or "—", []).append(t)
+        rows = []
+        for r, lst in sorted(by.items(), key=lambda kv: list(ROLE_NM).index(kv[0]) if kv[0] in ROLE_NM else 99):
+            devs = [100 * ((t.get("spent") or 0) - t["est"]) / t["est"] for t in lst]
+            es, sp = sum(t["est"] for t in lst), sum(t.get("spent") or 0 for t in lst)
+            over = [d for d in devs if d > 20]; under = [d for d in devs if d < -20]
+            rows.append({"role": r, "name": ROLE_NM.get(r, r), "tasks": len(lst), "estH": round(es / 3600), "spentH": round(sp / 3600),
+                         "devPct": round(100 * (sp - es) / es) if es else None,
+                         "over": len(over), "under": len(under), "within": len(lst) - len(over) - len(under),
+                         "avgOverPct": round(sum(over) / len(over)) if over else None,
+                         "avgUnderPct": round(sum(under) / len(under)) if under else None})
+        return rows
+    acc_tasks = [t for t in all_tasks if is_closed(t) and not cancelled(t) and (t.get("est") or 0) > 0 and t.get("resolved")]
+    by_sp = {}
+    for t in acc_tasks:
+        n = sprint_of(t["resolved"])
+        if n >= 1:
+            by_sp.setdefault(n, []).append(t)
+    out["estimateAcc"] = {"all": acc_rows([t for n, ts in by_sp.items() for t in ts]),
+                          "bySprint": {str(n): acc_rows(ts) for n, ts in sorted(by_sp.items())}}
+
     # Сводка проверок плана, которые РП смотрит у себя (П6, П7, П19, П20) + счётчики по всем
     cnt = {}
     pm = []

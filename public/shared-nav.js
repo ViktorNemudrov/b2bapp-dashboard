@@ -458,6 +458,56 @@ function linkifyIn(root){
   list.forEach(linkifyTextNode);
 }
 window.linkifyIn = linkifyIn;
+
+// ── Сортировка любой таблицы по клику на заголовок (Виктор 02.12.2026: «у всех таблиц должна быть сортировка») ──
+// Работает на всех страницах без подключения: клик по ячейке первой строки заголовка сортирует строки
+// (числа, часы, проценты, даты дд.мм.гг — как числа; остальное — по алфавиту), повторный клик — в обратную сторону.
+// Не сортируем таблицы с объединёнными ячейками в теле (группы строк) и с атрибутом data-nosort.
+function sortKey(txt){
+  const t = (txt || '').replace(/ /g, ' ').trim();
+  if(!t || t === '—' || t === '-') return {e:1};
+  let m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\b/);
+  if(m){ const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return {n: y * 10000 + +m[2] * 100 + +m[1]}; }
+  m = t.match(/^[+−-]?\d[\d\s]*([.,]\d+)?/);
+  if(m && !/^[A-ZА-Я]{2,}-\d/.test(t)){ const v = parseFloat(m[0].replace(/\s/g, '').replace(',', '.').replace('−', '-')); if(!isNaN(v)) return {n: v}; }
+  return {s: t.toLowerCase()};
+}
+function cmpKey(a, b){
+  if(a.e || b.e) return (a.e ? 1 : 0) - (b.e ? 1 : 0);
+  if(a.n != null && b.n != null) return a.n - b.n;
+  if(a.n != null) return -1; if(b.n != null) return 1;
+  return a.s.localeCompare(b.s, 'ru', {numeric: true});
+}
+document.addEventListener('click', e => {
+  const th = e.target.closest && e.target.closest('th');
+  if(!th || e.target.closest('input,select,button,a,summary,textarea')) return;
+  const table = th.closest('table');
+  if(!table || table.hasAttribute('data-nosort')) return;
+  const head = table.tHead ? table.tHead.rows[0] : table.rows[0];
+  if(th.parentElement !== head) return;
+  let col = 0;
+  for(const c of head.cells){ if(c === th) break; col += c.colSpan || 1; }
+  const bodies = [...table.tBodies];
+  const groups = bodies.map(b => [...b.rows].filter(r => r !== head));
+  if(groups.some(rs => rs.some(r => [...r.cells].some(c => c.colSpan > 1 || c.rowSpan > 1)))) return;
+  const dir = th.dataset.sortDir === 'asc' ? 'desc' : 'asc';
+  head.querySelectorAll('.th-sort').forEach(x => x.remove());
+  [...head.cells].forEach(c => { if(c !== th) delete c.dataset.sortDir; });
+  th.dataset.sortDir = dir;
+  const ind = document.createElement('span'); ind.className = 'th-sort'; ind.textContent = dir === 'asc' ? ' ▲' : ' ▼';
+  th.appendChild(ind);
+  groups.forEach((rs, i) => {
+    const keyed = rs.map((r, k) => ({r, k, key: sortKey(r.cells[col] ? r.cells[col].textContent : '')}));
+    keyed.sort((a, b) => { const c = cmpKey(a.key, b.key); return (dir === 'asc' ? c : -c) || a.k - b.k; });
+    keyed.forEach(x => bodies[i].appendChild(x.r));
+  });
+});
+(function(){
+  const st = document.createElement('style');
+  st.textContent = 'table:not([data-nosort]) thead tr:first-child th,table:not([data-nosort]) > tbody:first-child > tr:first-child > th{cursor:pointer;user-select:none}'
+    + '.th-sort{font-size:9px;opacity:.8}';
+  document.head.appendChild(st);
+})();
 function startAutoLinks(){
   linkifyIn(document.body);
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(linkifyIn))).observe(document.body, {childList:true, subtree:true});
