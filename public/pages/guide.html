@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Руководство — B2BAPP</title><link rel="stylesheet" href="../shared.css">
+<style>
+.gd{max-width:1000px;font-size:14px;line-height:1.55}
+.gd p{margin:0 0 10px}
+.gd h2{font-size:18px;margin:26px 0 10px;padding-top:14px;border-top:1px solid var(--line);scroll-margin-top:60px}
+.gd ul,.gd ol{margin:0 0 12px;padding-left:22px}.gd li{margin:3px 0}
+.gd li.chk{list-style:none;margin-left:-20px}.gd li.chk input{margin-right:8px;vertical-align:middle}
+.gd .tbl-x{overflow-x:auto;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.gd .tbl td{font-size:13px;line-height:1.45}
+.gd code{background:rgba(127,143,166,.15);padding:1px 5px;border-radius:4px;font-size:12.5px}
+.gd-toc{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.gd-toc a{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:14px;color:var(--text)}
+.gd-toc a:hover{border-color:var(--yel)}
+.gd-lead{color:var(--mute);font-size:12.5px;margin:0 0 10px}
+</style></head><body>
+<div class="layout">
+<div id="sidebar-root"></div>
+<script src="../shared-nav.js"></script><script>renderSidebar(); initTheme();</script>
+<div class="main">
+<header class="hdr">
+  <div class="hdr-left"><a class="back-btn" href="../index.html">← Главная</a><span class="page-title">📖 Руководство</span></div>
+  <div class="hdr-right">Обновлено <span id="upd">—</span><button class="pdf-btn" onclick="toggleTheme()" id="themeBtn" title="Переключить тему" style="margin-left:8px">🌙</button></div>
+</header>
+<div class="content"><div class="gd" id="root"><div class="empty">Загрузка...</div></div></div>
+<script>
+// Руководство пользователя дашборда (Виктор 04.12.2026). Текст — public/data/guide.md
+// (копия документа «Руководство по дашборду B2BAPP» в Claude Docs). Обновлять вместе с «Что нового».
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const slug=(t,i)=>'s'+i;
+function md(src){
+  const L=src.replace(/\r/g,'').split('\n'), out=[], toc=[]; let i=0;
+  while(i<L.length){
+    const l=L[i];
+    if(!l.trim()||/^<!--/.test(l)){ i++; continue; }
+    if(l.startsWith('## ')){ const t=l.slice(3), id=slug(t,toc.length); toc.push([id,t]); out.push(`<h2 id="${id}">${inl(t)}</h2>`); i++; continue; }
+    if(l.startsWith('|')){ const rows=[]; while(i<L.length&&L[i].startsWith('|')) rows.push(L[i++]);
+      const cells=r=>r.replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      const body=rows.slice(2).map(r=>`<tr>${cells(r).map(c=>`<td>${inl(c)}</td>`).join('')}</tr>`).join('');
+      out.push(`<div class="tbl-x"><table class="tbl"><thead><tr>${cells(rows[0]).map(c=>`<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`); continue; }
+    if(/^(- |\d+\. )/.test(l)){ const ol=/^\d/.test(l), it=[]; while(i<L.length&&/^(- |\d+\. )/.test(L[i])) it.push(L[i++].replace(/^(- |\d+\. )/,''));
+      out.push(`<${ol?'ol':'ul'}>${it.map(x=>/^\[ \] /.test(x)?`<li class="chk"><label><input type="checkbox">${inl(x.slice(4))}</label></li>`:`<li>${inl(x)}</li>`).join('')}</${ol?'ol':'ul'}>`); continue; }
+    const p=[]; while(i<L.length&&L[i].trim()&&!/^(## |\||- |\d+\. )/.test(L[i])) p.push(L[i++]);
+    out.push(`<p>${inl(p.join(' '))}</p>`);
+  }
+  return {html:out.join(''), toc};
+}
+AUTH_READY.then(()=>{
+fetch('../data/guide.md?t='+Date.now()).then(r=>{ if(!r.ok) throw 0; return r.text(); }).then(t=>{
+  const m=t.match(/<!-- updated: (\d{4}-\d\d-\d\d) -->/); document.getElementById('upd').textContent=m?fmtDate(m[1]):'—';
+  const {html,toc}=md(t);
+  document.getElementById('root').innerHTML=`<p class="gd-lead">Как устроен дашборд и как его проверять. Разделы:</p><div class="gd-toc">${toc.map(([id,t])=>`<a href="#${id}">${esc(t)}</a>`).join('')}</div>`+html;
+  if(location.hash){ const el=document.getElementById(location.hash.slice(1)); if(el) el.scrollIntoView(); }
+}).catch(()=>{ document.getElementById('root').innerHTML='<div class="empty">Не удалось загрузить руководство.</div>'; });
+});
+</script></div><!-- /main --></div><!-- /layout -->
+</body></html>
