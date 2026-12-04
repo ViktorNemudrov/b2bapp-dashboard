@@ -120,8 +120,8 @@ MANUAL_BE = {"BE1": "попов", "BE2": "григоркин"}
 STAGES = (("AN", "Аналитика"), ("DS", "Дизайн"), ("BE", "Бэк"), ("FE", "Фронт"), ("QA", "QA"))
 ROLE_STAGE = {"BA": "AN", "ARC": "AN", "DS": "DS", "BE": "BE", "FE": "FE", "QA": "QA"}
 MANDATORY_STAGES = ("AN", "BE", "QA")   # Дизайн и Фронт — опциональны
-SCENARIO_PREFIX_RE = re.compile(r"^\s*(?:\d+\.\s*)?((?:MD|OB|RB|PL|PK)\d+|NAI|IB|B2C|YD)[.\s]")  # YD — «Сценарий фундамента» (реестр v78, 06.11.2026)
-SCENARIO_LABEL_RE = re.compile(r"^(?:(?:MD|OB|RB|PL|PK)\d+|YD)$")
+SCENARIO_PREFIX_RE = re.compile(r"^\s*(?:\d+\.\s*)?((?:MD|OB|RB|PL|PK)\d+|NAI-?\d*|IB|B2C|YD)[.\s]")  # YD — «Сценарий фундамента» (реестр v78, 06.11.2026)
+SCENARIO_LABEL_RE = re.compile(r"^(?:(?:MD|OB|RB|PL|PK)\d+|NAI-?\d*|IB|B2C|YD)$")
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  Календарные помощники

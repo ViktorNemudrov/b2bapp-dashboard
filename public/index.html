@@ -610,7 +610,7 @@ body.auth-locked>*:not(.auth-gate-overlay){display:none!important}
   <div class="search-bar" style="flex-wrap:wrap">
     <div class="srch-wrap">
       <span class="srch-icon">🔍</span>
-      <input class="srch-input" id="srchInput" placeholder="Поиск по рискам, вопросам, задачам, стейкхолдерам..." oninput="doSearch(this.value)" onblur="setTimeout(()=>closeSearch(),200)">
+      <input class="srch-input" id="srchInput" placeholder="Поиск по задачам, команде, рискам, допущениям..." oninput="doSearch(this.value)" onblur="setTimeout(()=>closeSearch(),200)">
       <div class="srch-results" id="srchResults"></div>
     </div>
     <div class="legend-bar" style="margin:0;margin-left:auto;flex-shrink:1">
@@ -802,13 +802,17 @@ function buildSearchIndex(data){
   SEARCH_IDX=[];
   (data.risks||[]).forEach(r=>SEARCH_IDX.push({tag:'Риск',key:r.id,text:r.desc,sub:r.owner,url:'pages/risks.html'}));
   (data.assumptions||[]).forEach(a=>SEARCH_IDX.push({tag:'Допущение',key:a.id,text:a.desc,sub:'',url:'pages/assumptions.html'}));
+  // Задачи, стори и эпики — открываются в Jira; команда — «Ресурсный план» (Виктор 04.12.2026: поиск обещал, но не искал)
+  const TT={epic:'Эпик',story:'Стори',task:'Задача'};
+  (data.ganttV2?.items||[]).forEach(it=>{ if(TT[it.type]) SEARCH_IDX.push({tag:TT[it.type],key:it.key,text:it.summary||'',sub:[it.resource,it.status].filter(Boolean).join(' · '),url:'https://btask.beeline.ru/browse/'+it.key,ext:true}); });
+  (data.teamConfluence?.members||[]).forEach(m=>SEARCH_IDX.push({tag:'Команда',key:m.name,text:m.roleTitle||m.role||'',sub:m.note||'',url:'pages/resources.html'}));
 }
 function doSearch(q){
   const res=$('srchResults');
   if(!q||q.length<2){res.classList.remove('open');return;}
-  const matches=SEARCH_IDX.filter(i=>i.text.toLowerCase().includes(q.toLowerCase())||i.key.toLowerCase().includes(q.toLowerCase())).slice(0,8);
+  const ql=q.toLowerCase(), matches=SEARCH_IDX.filter(i=>(i.text+' '+i.key+' '+(i.sub||'')).toLowerCase().includes(ql)).slice(0,10);
   if(!matches.length){res.innerHTML='<div class="srch-empty">Ничего не найдено</div>';res.classList.add('open');return;}
-  res.innerHTML=matches.map(m=>`<div class="srch-item" onclick="window.location='${m.url}'">
+  res.innerHTML=matches.map(m=>`<div class="srch-item" onclick="${m.ext?`window.open('${m.url}','_blank','noopener')`:`window.location='${m.url}'`}">
     <span class="srch-item-tag">${m.tag}</span>
     <div><div class="srch-item-text"><strong>${m.key}</strong> — ${m.text.slice(0,80)}${m.text.length>80?'…':''}</div>${m.sub?`<div class="srch-item-sub">${m.sub}</div>`:''}</div>
   </div>`).join('');
